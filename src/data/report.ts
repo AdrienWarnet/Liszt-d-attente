@@ -14,7 +14,13 @@ import {
 import { db } from './db'
 import { sumNullable } from './durations'
 import { getWeekPlanningAllProjects, type WeekPlanningGroup } from './planning'
-import { projectColorMap, sectionKind, tableRealSec, type ProjectColor } from './projects'
+import {
+  byTaskOrder,
+  projectColorMap,
+  sectionKind,
+  tableRealSec,
+  type ProjectColor,
+} from './projects'
 import { getCurrentSession, listRealEntries, listRealEntriesForTasks } from './sessions'
 import type { Day, DurationSec, Project, Section, Task, Timestamp, WeekStart } from './types'
 import { getWeekBudget } from './week'
@@ -148,9 +154,7 @@ export async function getWeeklyReport(weekStart: WeekStart, now: Timestamp): Pro
   const projects = allProjects
     .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
     .map((project): ReportProject | null => {
-      const ownTasks = tasks
-        .filter((t) => t.projectId === project.id)
-        .sort((a, b) => a.createdAt - b.createdAt)
+      const ownTasks = tasks.filter((t) => t.projectId === project.id).sort(byTaskOrder)
       const ownSections = [...new Set(ownTasks.map((t) => t.sectionId))]
         .map((id) => sections.get(id))
         .filter((s): s is Section => !!s)
@@ -281,9 +285,7 @@ export async function getProjectReport(
   const sections = (await db.sections.where('projectId').equals(projectId).toArray()).sort(
     (a, b) => a.order - b.order || a.createdAt - b.createdAt,
   )
-  const tasks = (await db.tasks.where('projectId').equals(projectId).toArray()).sort(
-    (a, b) => a.createdAt - b.createdAt,
-  )
+  const tasks = (await db.tasks.where('projectId').equals(projectId).toArray()).sort(byTaskOrder)
   const entries = await listRealEntriesForTasks(
     tasks.map((t) => t.id),
     now,

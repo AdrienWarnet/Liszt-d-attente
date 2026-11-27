@@ -43,7 +43,7 @@ Avant chaque ticket, lire : ce fichier, `docs/brief.md` (règles métier R1–R2
 |---|---|---|
 | `projects` | `id`, `deletedAt` | `name`, `startDate: string\|null`, `endDate: string\|null`, `deletedAt: number\|null`, `archivedAt?: number\|null` (lot 14, non indexé), `createdAt` |
 | `sections` | `id`, `projectId` | `projectId`, `name`, `progress: string\|null`, `order`, `archivedAt?: number\|null` (lot 14, non indexé), `kind?: 'piano'\|'table'` (lot 16, absent = piano), `createdAt` |
-| `tasks` | `id`, `sectionId`, `projectId`, `status` | `sectionId`, `projectId` (dénormalisé), `label`, `status: 'active'\|'archived'`, `archivedAt: number\|null`, `createdAt` |
+| `tasks` | `id`, `sectionId`, `projectId`, `status` | `sectionId`, `projectId` (dénormalisé), `label`, `status: 'active'\|'archived'`, `archivedAt: number\|null`, `order?: number` (lot 18, non indexé, absent = après, par création), `createdAt` |
 | `sessions` | `id`, `day`, `endedAt` | `startedAt`, `endedAt: number\|null`, `day` (jour de démarrage) |
 | `sessionTasks` | `[sessionId+taskId]`, `sessionId`, `taskId` | `order`, `correctedDurationSec: number\|null` |
 | `timeSegments` | `id`, `[sessionId+taskId]`, `endedAt` | `sessionId`, `taskId`, `startedAt`, `endedAt: number\|null` |

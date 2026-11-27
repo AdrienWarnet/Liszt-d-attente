@@ -138,6 +138,15 @@ export const labels = {
     archiveTask: 'Archiver',
     archiveTaskLabel: (label: string) => `Archiver la tâche ${label}`,
     taskArchived: 'sera archivée',
+    // Lot 18 : réorganiser sections et tâches.
+    reorder: 'Réorganiser',
+    reorderDone: 'Terminé',
+    reorderHint:
+      'Change l’ordre avec ↑ ↓, ou choisis une autre section pour une tâche. Enregistre pour garder.',
+    moveUp: (name: string) => `Monter ${name}`,
+    moveDown: (name: string) => `Descendre ${name}`,
+    moveToSection: (task: string) => `Section de ${task}`,
+    unnamedSection: 'Section sans nom',
     archiveSection: 'Archiver',
     archiveSectionLabel: (name: string) => `Archiver la section ${name}`,
     sectionArchived: (name: string) => `« ${name} » sera archivée à l’enregistrement`,

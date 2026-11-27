@@ -93,6 +93,127 @@ const NEW_FORM: Form = { name: '', startDate: '', endDate: '', sections: [newSec
 
 const smallAction = 'min-h-11 shrink-0 rounded-lg px-2 text-xs font-semibold text-muted'
 
+const swap = <T,>(items: T[], i: number, j: number): T[] => {
+  if (j < 0 || j >= items.length) return items
+  const next = [...items]
+  ;[next[i], next[j]] = [next[j], next[i]]
+  return next
+}
+
+const arrow =
+  'grid size-11 shrink-0 place-items-center rounded-lg text-lg text-muted disabled:opacity-30'
+
+/**
+ * Lot 18 : mode « Réorganiser » de l'écran d'édition. ↑ ↓ pour l'ordre des sections et des
+ * tâches, et une liste pour déplacer une tâche dans une autre section. Rien n'est écrit
+ * avant « Enregistrer ».
+ */
+function ReorderList({ form, update }: { form: Form; update: (fn: (f: Form) => Form) => void }) {
+  const moveSection = (i: number, delta: number) =>
+    update((f) => ({ ...f, sections: swap(f.sections, i, i + delta) }))
+  const moveTask = (sKey: string, i: number, delta: number) =>
+    update((f) => ({
+      ...f,
+      sections: f.sections.map((x) =>
+        x.key === sKey ? { ...x, tasks: swap(x.tasks, i, i + delta) } : x,
+      ),
+    }))
+  const moveTaskTo = (fromKey: string, task: TaskRow, toKey: string) =>
+    update((f) => ({
+      ...f,
+      sections: f.sections.map((x) =>
+        x.key === fromKey
+          ? { ...x, tasks: x.tasks.filter((t) => t.key !== task.key) }
+          : x.key === toKey
+            ? { ...x, tasks: [...x.tasks, task] }
+            : x,
+      ),
+    }))
+  const sectionName = (x: SectionRow) => x.name || labels.editor.unnamedSection
+
+  return (
+    <>
+      <p className={`${ui.fact} mb-2`}>{labels.editor.reorderHint}</p>
+      {form.sections.map((s, si) => (
+        <section
+          key={s.key}
+          className={`${ui.card} ${s.removed || s.archive ? 'opacity-60' : ''}`}
+          aria-label={labels.editor.sectionLabel(si + 1)}
+        >
+          <div className="flex items-center gap-1">
+            <strong className="min-w-0 flex-1 truncate">{sectionName(s)}</strong>
+            <button
+              type="button"
+              className={arrow}
+              aria-label={labels.editor.moveUp(sectionName(s))}
+              disabled={si === 0}
+              onClick={() => moveSection(si, -1)}
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              className={arrow}
+              aria-label={labels.editor.moveDown(sectionName(s))}
+              disabled={si === form.sections.length - 1}
+              onClick={() => moveSection(si, 1)}
+            >
+              ↓
+            </button>
+          </div>
+          <ul>
+            {s.tasks
+              .filter((t) => t.label.trim() !== '')
+              .map((t) => {
+                const ti = s.tasks.indexOf(t)
+                return (
+                  <li
+                    key={t.key}
+                    className="flex items-center gap-1 border-t border-line py-1 text-sm"
+                  >
+                    <span className="min-w-0 flex-1 truncate">{t.label}</span>
+                    {form.sections.length > 1 && (
+                      <select
+                        aria-label={labels.editor.moveToSection(t.label)}
+                        className="min-h-11 max-w-[104px] truncate rounded-lg border border-line bg-screen px-1.5 text-xs"
+                        value={s.key}
+                        onChange={(e) => moveTaskTo(s.key, t, e.target.value)}
+                      >
+                        {form.sections.map((x) => (
+                          <option key={x.key} value={x.key}>
+                            {sectionName(x)}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <button
+                      type="button"
+                      className={arrow}
+                      aria-label={labels.editor.moveUp(t.label)}
+                      disabled={ti === 0}
+                      onClick={() => moveTask(s.key, ti, -1)}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className={arrow}
+                      aria-label={labels.editor.moveDown(t.label)}
+                      disabled={ti === s.tasks.length - 1}
+                      onClick={() => moveTask(s.key, ti, 1)}
+                    >
+                      ↓
+                    </button>
+                  </li>
+                )
+              })}
+          </ul>
+        </section>
+      ))}
+    </>
+  )
+}
+
 /** Écran d'édition du projet (lot 5) : création et « Modifier ». */
 export function ProjectEditorScreen() {
   const { id } = useParams()
@@ -105,6 +226,7 @@ export function ProjectEditorScreen() {
   const [error, setError] = useState<ValidationCode | null>(null)
   const [confirmLeave, setConfirmLeave] = useState(false)
   const [focusKey, setFocusKey] = useState<string | null>(null)
+  const [reordering, setReordering] = useState(false)
   const inputs = useRef(new Map<string, HTMLInputElement>())
 
   useEffect(() => {
@@ -231,173 +353,195 @@ export function ProjectEditorScreen() {
       </div>
       {fieldError('endBeforeStart')}
 
-      <p className={ui.label}>{labels.editor.sections}</p>
-      {form.sections.map((s, si) =>
-        s.removed || s.archive ? (
-          <div
-            key={s.key}
-            className={`${ui.card} flex items-center justify-between gap-2 text-sm text-muted`}
-          >
-            <span className={s.removed ? 'line-through' : undefined}>
-              {s.removed
-                ? labels.editor.sectionRemoved(s.name)
-                : labels.editor.sectionArchived(s.name)}
-            </span>
-            <button
-              type="button"
-              className={`${smallAction} text-felt`}
-              aria-label={labels.editor.restoreLabel(s.name)}
-              onClick={() =>
-                updateSection(s.key, (x) => ({ ...x, removed: false, archive: false }))
-              }
-            >
-              {labels.editor.restore}
-            </button>
-          </div>
-        ) : (
-          <section key={s.key} className={ui.card} aria-label={labels.editor.sectionLabel(si + 1)}>
-            <div className="flex items-center gap-2">
-              <input
-                ref={register(s.key)}
-                className={`${ui.input} font-semibold`}
-                aria-label={labels.editor.sectionName}
-                placeholder={labels.editor.sectionPlaceholder}
-                value={s.name}
-                enterKeyHint="next"
-                onChange={(e) => updateSection(s.key, (x) => ({ ...x, name: e.target.value }))}
-                onKeyDown={(e) => {
-                  if (e.key !== 'Enter') return
-                  e.preventDefault()
-                  if (s.tasks[0]) setFocusKey(s.tasks[0].key)
-                  else addTaskAfter(s.key)
-                }}
-              />
-              {s.id && (
-                <button
-                  type="button"
-                  className={smallAction}
-                  aria-label={labels.editor.archiveSectionLabel(s.name)}
-                  onClick={() => updateSection(s.key, (x) => ({ ...x, archive: true }))}
-                >
-                  {labels.editor.archiveSection}
-                </button>
-              )}
-              <button
-                type="button"
-                className={smallAction}
-                aria-label={labels.editor.removeSectionLabel(s.name)}
-                onClick={() => removeSection(s)}
+      <div className="flex items-end justify-between gap-2">
+        <p className={ui.label}>{labels.editor.sections}</p>
+        <button
+          type="button"
+          aria-pressed={reordering}
+          className={`${ui.chip} mb-1 inline-flex items-center`}
+          onClick={() => setReordering((r) => !r)}
+        >
+          {reordering ? labels.editor.reorderDone : labels.editor.reorder}
+        </button>
+      </div>
+      {reordering ? (
+        <ReorderList form={form} update={update} />
+      ) : (
+        <>
+          {form.sections.map((s, si) =>
+            s.removed || s.archive ? (
+              <div
+                key={s.key}
+                className={`${ui.card} flex items-center justify-between gap-2 text-sm text-muted`}
               >
-                {labels.editor.removeSection}
-              </button>
-            </div>
-
-            {/* Lot 16 : travail au piano ou sur table, pour toutes les tâches de la section. */}
-            <div
-              role="group"
-              aria-label={labels.kind.chooseLabel(s.name)}
-              className="mt-2 flex gap-1.5"
-            >
-              {(['piano', 'table'] as const).map((k) => (
+                <span className={s.removed ? 'line-through' : undefined}>
+                  {s.removed
+                    ? labels.editor.sectionRemoved(s.name)
+                    : labels.editor.sectionArchived(s.name)}
+                </span>
                 <button
-                  key={k}
                   type="button"
-                  aria-pressed={s.kind === k}
-                  className={`min-h-11 rounded-full px-4 text-sm font-semibold ${
-                    s.kind === k ? 'bg-felt text-screen' : 'border border-line text-muted'
-                  }`}
-                  onClick={() => updateSection(s.key, (x) => ({ ...x, kind: k }))}
+                  className={`${smallAction} text-felt`}
+                  aria-label={labels.editor.restoreLabel(s.name)}
+                  onClick={() =>
+                    updateSection(s.key, (x) => ({ ...x, removed: false, archive: false }))
+                  }
                 >
-                  {labels.kind[k]}
+                  {labels.editor.restore}
                 </button>
-              ))}
-            </div>
-
-            <ul className="mt-1">
-              {s.tasks.map((t, ti) => (
-                <li
-                  key={t.key}
-                  className="flex items-center gap-1.5 border-b border-line py-1.5 last:border-b-0"
-                >
-                  {t.removed || t.archive ? (
-                    <>
-                      <span
-                        className={`min-w-0 flex-1 py-2 text-sm text-muted ${t.removed ? 'line-through' : ''}`}
-                      >
-                        {t.label}{' '}
-                        <em className="not-italic">
-                          ({t.removed ? labels.editor.taskRemoved : labels.editor.taskArchived})
-                        </em>
-                      </span>
-                      <button
-                        type="button"
-                        className={`${smallAction} text-felt`}
-                        aria-label={labels.editor.restoreLabel(t.label)}
-                        onClick={() =>
-                          updateTask(s.key, t.key, (x) => ({
-                            ...x,
-                            removed: false,
-                            archive: false,
-                          }))
-                        }
-                      >
-                        {labels.editor.restore}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <input
-                        ref={register(t.key)}
-                        className={`${ui.input} min-w-0 flex-1 py-2`}
-                        aria-label={labels.editor.taskLabel(s.name, ti + 1)}
-                        placeholder={labels.editor.taskPlaceholder}
-                        value={t.label}
-                        enterKeyHint="next"
-                        onChange={(e) =>
-                          updateTask(s.key, t.key, (x) => ({ ...x, label: e.target.value }))
-                        }
-                        onKeyDown={(e) => {
-                          if (e.key !== 'Enter') return
-                          e.preventDefault()
-                          addTaskAfter(s.key, t.key)
-                        }}
-                      />
-                      {t.id && (
-                        <button
-                          type="button"
-                          className={smallAction}
-                          aria-label={labels.editor.archiveTaskLabel(t.label)}
-                          onClick={() => updateTask(s.key, t.key, (x) => ({ ...x, archive: true }))}
-                        >
-                          {labels.editor.archiveTask}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className={ui.iconButton}
-                        aria-label={labels.editor.removeTask(t.label)}
-                        onClick={() => removeTask(s.key, t)}
-                      >
-                        <CloseIcon />
-                      </button>
-                    </>
+              </div>
+            ) : (
+              <section
+                key={s.key}
+                className={ui.card}
+                aria-label={labels.editor.sectionLabel(si + 1)}
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={register(s.key)}
+                    className={`${ui.input} font-semibold`}
+                    aria-label={labels.editor.sectionName}
+                    placeholder={labels.editor.sectionPlaceholder}
+                    value={s.name}
+                    enterKeyHint="next"
+                    onChange={(e) => updateSection(s.key, (x) => ({ ...x, name: e.target.value }))}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter') return
+                      e.preventDefault()
+                      if (s.tasks[0]) setFocusKey(s.tasks[0].key)
+                      else addTaskAfter(s.key)
+                    }}
+                  />
+                  {s.id && (
+                    <button
+                      type="button"
+                      className={smallAction}
+                      aria-label={labels.editor.archiveSectionLabel(s.name)}
+                      onClick={() => updateSection(s.key, (x) => ({ ...x, archive: true }))}
+                    >
+                      {labels.editor.archiveSection}
+                    </button>
                   )}
-                </li>
-              ))}
-            </ul>
-            <button
-              type="button"
-              className={`${ui.link} block`}
-              onClick={() => addTaskAfter(s.key)}
-            >
-              {labels.editor.addTask}
-            </button>
-          </section>
-        ),
+                  <button
+                    type="button"
+                    className={smallAction}
+                    aria-label={labels.editor.removeSectionLabel(s.name)}
+                    onClick={() => removeSection(s)}
+                  >
+                    {labels.editor.removeSection}
+                  </button>
+                </div>
+
+                {/* Lot 16 : travail au piano ou sur table, pour toutes les tâches de la section. */}
+                <div
+                  role="group"
+                  aria-label={labels.kind.chooseLabel(s.name)}
+                  className="mt-2 flex gap-1.5"
+                >
+                  {(['piano', 'table'] as const).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      aria-pressed={s.kind === k}
+                      className={`min-h-11 rounded-full px-4 text-sm font-semibold ${
+                        s.kind === k ? 'bg-felt text-screen' : 'border border-line text-muted'
+                      }`}
+                      onClick={() => updateSection(s.key, (x) => ({ ...x, kind: k }))}
+                    >
+                      {labels.kind[k]}
+                    </button>
+                  ))}
+                </div>
+
+                <ul className="mt-1">
+                  {s.tasks.map((t, ti) => (
+                    <li
+                      key={t.key}
+                      className="flex items-center gap-1.5 border-b border-line py-1.5 last:border-b-0"
+                    >
+                      {t.removed || t.archive ? (
+                        <>
+                          <span
+                            className={`min-w-0 flex-1 py-2 text-sm text-muted ${t.removed ? 'line-through' : ''}`}
+                          >
+                            {t.label}{' '}
+                            <em className="not-italic">
+                              ({t.removed ? labels.editor.taskRemoved : labels.editor.taskArchived})
+                            </em>
+                          </span>
+                          <button
+                            type="button"
+                            className={`${smallAction} text-felt`}
+                            aria-label={labels.editor.restoreLabel(t.label)}
+                            onClick={() =>
+                              updateTask(s.key, t.key, (x) => ({
+                                ...x,
+                                removed: false,
+                                archive: false,
+                              }))
+                            }
+                          >
+                            {labels.editor.restore}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <input
+                            ref={register(t.key)}
+                            className={`${ui.input} min-w-0 flex-1 py-2`}
+                            aria-label={labels.editor.taskLabel(s.name, ti + 1)}
+                            placeholder={labels.editor.taskPlaceholder}
+                            value={t.label}
+                            enterKeyHint="next"
+                            onChange={(e) =>
+                              updateTask(s.key, t.key, (x) => ({ ...x, label: e.target.value }))
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key !== 'Enter') return
+                              e.preventDefault()
+                              addTaskAfter(s.key, t.key)
+                            }}
+                          />
+                          {t.id && (
+                            <button
+                              type="button"
+                              className={smallAction}
+                              aria-label={labels.editor.archiveTaskLabel(t.label)}
+                              onClick={() =>
+                                updateTask(s.key, t.key, (x) => ({ ...x, archive: true }))
+                              }
+                            >
+                              {labels.editor.archiveTask}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className={ui.iconButton}
+                            aria-label={labels.editor.removeTask(t.label)}
+                            onClick={() => removeTask(s.key, t)}
+                          >
+                            <CloseIcon />
+                          </button>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  className={`${ui.link} block`}
+                  onClick={() => addTaskAfter(s.key)}
+                >
+                  {labels.editor.addTask}
+                </button>
+              </section>
+            ),
+          )}
+          <button type="button" className={ui.secondary} onClick={addSection}>
+            {labels.editor.addSection}
+          </button>
+        </>
       )}
-      <button type="button" className={ui.secondary} onClick={addSection}>
-        {labels.editor.addSection}
-      </button>
       <p className={`${ui.fact} mt-3`}>{labels.editor.hint}</p>
 
       {/* Pied toujours visible : on enregistre quand on veut. */}
