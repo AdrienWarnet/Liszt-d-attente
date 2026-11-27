@@ -1,8 +1,8 @@
 import { monotonicNow } from './clock'
 import { db } from './db'
 import { ValidationError } from './errors'
-import { isArchived, purgeTask, taskHasTime } from './projects'
-import type { Day, Project, Section, Task } from './types'
+import { isArchived, purgeTask, sectionKind, taskHasTime } from './projects'
+import type { Day, Project, Section, SectionKind, Task } from './types'
 
 // Écran d'édition du projet (lot 5) : tout est enregistré d'un bloc, en une transaction.
 // Si une règle bloque (nom vide, temps enregistré…), rien n'est modifié.
@@ -22,6 +22,8 @@ export interface SectionDraft {
   tasks: TaskDraft[]
   /** Section existante à archiver à l'enregistrement (lot 14). */
   archive?: boolean
+  /** Lot 16 : piano (par défaut) ou table. */
+  kind?: SectionKind
 }
 
 export interface ProjectDraft {
@@ -52,6 +54,7 @@ export async function loadProjectDraft(projectId: string): Promise<ProjectDraft 
     sections: sections.map((s) => ({
       id: s.id,
       name: s.name,
+      kind: sectionKind(s),
       tasks: tasks.filter((t) => t.sectionId === s.id).map((t) => ({ id: t.id, label: t.label })),
     })),
   }
@@ -153,6 +156,7 @@ export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
             ...current,
             name: s.name,
             order,
+            kind: s.kind ?? sectionKind(current),
             ...(s.archive ? { archivedAt: now } : {}),
           }
           await db.sections.put(section)
@@ -163,6 +167,7 @@ export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
             name: s.name,
             progress: null,
             order,
+            kind: s.kind ?? 'piano',
             createdAt: monotonicNow(),
           }
           await db.sections.add(section)

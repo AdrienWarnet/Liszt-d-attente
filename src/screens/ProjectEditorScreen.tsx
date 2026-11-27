@@ -7,6 +7,7 @@ import { useToast } from '../components/Toast'
 import { ui } from '../components/ui'
 import { isValidationError, type ValidationCode } from '../data/errors'
 import { loadProjectDraft, saveProjectDraft, type ProjectDraft } from '../data/projectEditor'
+import type { SectionKind } from '../data/types'
 import { labels } from '../labels'
 
 // Brouillon de l'écran : rien n'est écrit en base avant « Enregistrer ».
@@ -24,6 +25,8 @@ interface SectionRow {
   removed: boolean
   /** Lot 14 : section existante à archiver à l'enregistrement. */
   archive?: boolean
+  /** Lot 16 : piano (par défaut) ou table. */
+  kind: SectionKind
   tasks: TaskRow[]
 }
 interface Form {
@@ -36,7 +39,13 @@ interface Form {
 let seq = 0
 const key = () => `k${++seq}`
 const newTask = (): TaskRow => ({ key: key(), label: '', removed: false, archive: false })
-const newSection = (): SectionRow => ({ key: key(), name: '', removed: false, tasks: [newTask()] })
+const newSection = (): SectionRow => ({
+  key: key(),
+  name: '',
+  removed: false,
+  kind: 'piano',
+  tasks: [newTask()],
+})
 
 function fromDraft(d: ProjectDraft): Form {
   return {
@@ -48,6 +57,7 @@ function fromDraft(d: ProjectDraft): Form {
       id: s.id,
       name: s.name,
       removed: false,
+      kind: s.kind ?? 'piano',
       tasks: s.tasks.map((t) => ({
         key: key(),
         id: t.id,
@@ -71,6 +81,7 @@ function toDraft(form: Form, id?: string): ProjectDraft {
         id: s.id,
         name: s.name,
         archive: s.archive,
+        kind: s.kind,
         tasks: s.tasks
           .filter((t) => !t.removed)
           .map((t) => ({ id: t.id, label: t.label, archive: t.archive })),
@@ -279,6 +290,27 @@ export function ProjectEditorScreen() {
               >
                 {labels.editor.removeSection}
               </button>
+            </div>
+
+            {/* Lot 16 : travail au piano ou sur table, pour toutes les tâches de la section. */}
+            <div
+              role="group"
+              aria-label={labels.kind.chooseLabel(s.name)}
+              className="mt-2 flex gap-1.5"
+            >
+              {(['piano', 'table'] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={s.kind === k}
+                  className={`min-h-11 rounded-full px-4 text-sm font-semibold ${
+                    s.kind === k ? 'bg-felt text-screen' : 'border border-line text-muted'
+                  }`}
+                  onClick={() => updateSection(s.key, (x) => ({ ...x, kind: k }))}
+                >
+                  {labels.kind[k]}
+                </button>
+              ))}
             </div>
 
             <ul className="mt-1">

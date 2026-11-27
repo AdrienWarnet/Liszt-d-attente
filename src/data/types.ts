@@ -30,8 +30,12 @@ export interface Section {
   order: number
   /** Archivage (lot 13), comme pour un projet. Absent = non archivée. */
   archivedAt?: Timestamp | null
+  /** Lot 16 : travail au piano ou sur table (analyse…). Absent = piano. */
+  kind?: SectionKind
   createdAt: Timestamp
 }
+
+export type SectionKind = 'piano' | 'table'
 
 export type TaskStatus = 'active' | 'archived'
 

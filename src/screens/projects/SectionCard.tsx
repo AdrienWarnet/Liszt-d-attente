@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { ui } from '../../components/ui'
-import { createTask, updateSection, type SectionWithTasks } from '../../data/projects'
+import { createTask, sectionKind, updateSection, type SectionWithTasks } from '../../data/projects'
 import type { Section } from '../../data/types'
 import { labels } from '../../labels'
 
@@ -65,6 +65,11 @@ export function SectionCard({ data, footer }: { data: SectionWithTasks; footer?:
   return (
     <section className={ui.card} aria-label={section.name}>
       <strong>{section.name}</strong>
+      {sectionKind(section) === 'table' && (
+        <span className="ml-1.5 rounded-full bg-felt-soft px-[7px] py-0.5 text-[11px] font-bold text-felt">
+          {labels.kind.tableTag}
+        </span>
+      )}
       <ProgressField section={section} placeholder={labels.projects.progressPlaceholder} />
       <ul>
         {activeTasks.map((task) => (

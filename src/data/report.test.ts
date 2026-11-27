@@ -36,7 +36,13 @@ describe('bilan hebdo (6.2)', () => {
     await setup()
     const r = await getWeeklyReport(WEEK, MON_18H)
     expect(r.isEmpty).toBe(true)
-    expect(r.week).toEqual({ real: null, budget: null, plannedProjects: null, gap: null })
+    expect(r.week).toEqual({
+      real: null,
+      realTable: null,
+      budget: null,
+      plannedProjects: null,
+      gap: null,
+    })
     expect(r.projects).toEqual([])
     expect(r.live).toBe(false)
   })
@@ -54,7 +60,13 @@ describe('bilan hebdo (6.2)', () => {
 
     const r = await getWeeklyReport(WEEK, MON_18H)
     expect(r.isEmpty).toBe(false)
-    expect(r.week).toEqual({ real: 4 * H, budget: 2.5 * H, plannedProjects: 4 * H, gap: 1.5 * H })
+    expect(r.week).toEqual({
+      real: 4 * H,
+      realTable: null,
+      budget: 2.5 * H,
+      plannedProjects: 4 * H,
+      gap: 1.5 * H,
+    })
     expect(r.days.slice(0, 2).map((d) => [d.shortLabel, d.real, d.budget, d.gap])).toEqual([
       ['lun 9', 2 * H, 1.5 * H, 0.5 * H],
       ['mar 10', 2 * H, 1 * H, 1 * H],

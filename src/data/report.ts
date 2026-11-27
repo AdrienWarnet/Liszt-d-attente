@@ -14,7 +14,7 @@ import {
 import { db } from './db'
 import { sumNullable } from './durations'
 import { getWeekPlanningAllProjects, type WeekPlanningGroup } from './planning'
-import { projectColorMap, type ProjectColor } from './projects'
+import { projectColorMap, sectionKind, tableRealSec, type ProjectColor } from './projects'
 import { getCurrentSession, listRealEntries, listRealEntriesForTasks } from './sessions'
 import type { Day, DurationSec, Project, Section, Task, Timestamp, WeekStart } from './types'
 import { getWeekBudget } from './week'
@@ -79,6 +79,8 @@ export interface ReportProject {
   plannedPct: number | null
   /** Réel − prévu. */
   gap: DurationSec | null
+  /** Lot 16 : part du réel faite sur table. */
+  realTable: DurationSec | null
   sections: ReportSection[]
   taskCount: number
 }
@@ -89,6 +91,8 @@ export interface WeeklyReport {
   live: boolean
   week: {
     real: DurationSec | null
+    /** Lot 16 : part du réel faite sur table. */
+    realTable: DurationSec | null
     budget: DurationSec | null
     plannedProjects: DurationSec | null
     gap: DurationSec | null
@@ -182,6 +186,9 @@ export async function getWeeklyReport(weekStart: WeekStart, now: Timestamp): Pro
         sharePct: pct(real, weekReal),
         plannedPct: pct(real ?? 0, planned),
         gap: diff(real, planned),
+        realTable: sumNullable(
+          reportSections.filter((s) => sectionKind(s.section) === 'table').map((s) => s.real),
+        ),
         sections: reportSections,
         taskCount: reportSections.reduce((n, s) => n + s.tasks.length, 0),
       }
@@ -194,6 +201,7 @@ export async function getWeeklyReport(weekStart: WeekStart, now: Timestamp): Pro
     live: !!current && days.includes(current.day),
     week: {
       real: weekReal,
+      realTable: await tableRealSec(entries),
       budget: budget.total,
       plannedProjects: sumNullable(projects.map((p) => p.planned)),
       gap: diff(weekReal, budget.total),

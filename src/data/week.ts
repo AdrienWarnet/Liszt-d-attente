@@ -1,7 +1,7 @@
 import { toDay, weekDays } from './dates'
 import { db } from './db'
 import { formatDuration, sumNullable } from './durations'
-import { isTaskAvailable, listProjects, type ProjectColor } from './projects'
+import { isTaskAvailable, listProjects, tableRealSec, type ProjectColor } from './projects'
 import {
   groupByProject,
   listRealEntries,
@@ -175,7 +175,7 @@ export interface WeekProjectRow {
 }
 
 export interface WeekOverview {
-  week: { budget: DurationSec | null; real: DurationSec | null }
+  week: { budget: DurationSec | null; real: DurationSec | null; realTable: DurationSec | null }
   days: WeekDayRow[]
   projects: WeekProjectRow[]
   plannedTotal: DurationSec | null
@@ -214,7 +214,11 @@ export async function getWeekOverview(weekStart: WeekStart, now: Timestamp): Pro
   const plannedTotal = sumNullable(projects.map((p) => p.planned))
 
   return {
-    week: { budget: budget.total, real: sumNullable(dayRows.map((d) => d.real)) },
+    week: {
+      budget: budget.total,
+      real: sumNullable(dayRows.map((d) => d.real)),
+      realTable: await tableRealSec(await listRealEntries(days, now)),
+    },
     days: dayRows,
     projects,
     plannedTotal,
