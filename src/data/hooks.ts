@@ -13,6 +13,7 @@ import {
   getRealTimeByTask,
   getRunningSegment,
   getSessionView,
+  listDaySessions,
   listHistory,
   listManualEntries,
 } from './sessions'
@@ -124,4 +125,8 @@ export function useLastExportAt() {
 
 export function useDayTasks(day: Day, now: Timestamp) {
   return useLiveQuery(() => getDayTasks(day, now), [day, now])
+}
+
+export function useDaySessions(day: Day, now: Timestamp) {
+  return useLiveQuery(() => listDaySessions(day, now), [day, now])
 }
