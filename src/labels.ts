@@ -2,6 +2,24 @@
 
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one)
 
+/** Valeurs disponibles dans un « Mot du jour » (lot 15), déjà mises en forme. */
+export interface WordText {
+  /** Heure d'ouverture, ex. « 23:40 ». */
+  time: string
+  composer: string
+  pianist: string
+  teacher: string
+  /** Nom d'un projet morceau / exercice (le message n'est proposé que s'il existe). */
+  piece: string
+  exercise: string
+  /** Hier : réel, budget, dépassement (h:mm). */
+  real: string
+  budget: string
+  extra: string
+  /** Jours d'affilée (avec ou sans piano). */
+  days: number
+}
+
 export const labels = {
   appName: 'Liszt d’attente',
   appFullName: 'Liszt d’attente — suivi de travail au piano',
@@ -245,6 +263,121 @@ export const labels = {
     remaining: (rest: string) => `reste ${rest}`,
     overPlanned: (over: string) => `${over} au-dessus du prévu`,
     removeTask: (task: string) => `Retirer ${task} de la session`,
+  },
+
+  // Lot 15 : « Mot du jour », un message à chaque ouverture de l'accueil.
+  // Chaque message est une fonction de `WordParams` (src/data/dayWord.ts) ; ajouter ou
+  // retirer une ligne suffit. Les mots d'Adrien sont dans `adrien` et `adrienDated`.
+  dayWord: {
+    close: 'Fermer le mot du jour',
+    fromAdrien: 'Un mot d’Adrien',
+    composers: [
+      'Chopin',
+      'Liszt',
+      'Debussy',
+      'Ravel',
+      'Rachmaninov',
+      'Satie',
+      'Schumann',
+      'Clara Schumann',
+      'Fanny Mendelssohn',
+      'Bach',
+      'Beethoven',
+      'Mozart',
+    ],
+    pianists: [
+      'Yuja Wang',
+      'Martha Argerich',
+      'Khatia Buniatishvili',
+      'Hélène Grimaud',
+      'Alice Sara Ott',
+    ],
+    teacher: 'Jenifer',
+    /** Réouverture moins de 10 min après la précédente. */
+    again: [
+      () => 'Je t’ai déjà manqué ?',
+      () => 'On est déjà reparti ?',
+      () => 'Déjà de retour ? Le piano n’a même pas eu le temps de refroidir.',
+      () => 'Tu ne peux plus te passer de moi, avoue.',
+      () => 'Re-bonjour. Toujours aussi douée depuis tout à l’heure.',
+    ],
+    /** Après 23h ou avant 8h. */
+    night: [
+      (p: WordText) => `${p.time}. RIP tes voisins.`,
+      () => 'Joue plus fort, histoire de me réveiller.',
+      (p: WordText) => `Un nocturne de ${p.composer} à cette heure-ci ? Logique.`,
+      (p: WordText) => `${p.time}… ${p.pianist} aussi travaille la nuit, paraît-il.`,
+    ],
+    /** Avant 8h seulement. */
+    early: [
+      (p: WordText) => `${p.time} et déjà au piano. Le café est pour quand ?`,
+      () => 'Debout avant le soleil. Les voisins adorent.',
+    ],
+    beyond: [
+      (p: WordText) => `${p.real} hier pour ${p.budget} prévu. Les voisins ont adoré.`,
+      (p: WordText) => `Hier : +${p.extra} sur le budget. Tu fais des heures sup’ maintenant ?`,
+      (p: WordText) => `Budget explosé hier. ${p.composer} approuve.`,
+    ],
+    even: [() => 'Hier, pile dans le budget. Réglée comme un métronome.'],
+    allDone: [
+      () => 'Tout coché hier. Propre.',
+      () => 'Hier, 100 % du prévu. C’est presque suspect.',
+    ],
+    restDay: [
+      () => 'Hier, pause. Même les plus grands dormaient parfois.',
+      (p: WordText) =>
+        `Hier, pas de piano. ${p.composer} aussi prenait des jours off. Probablement.`,
+    ],
+    missed: [
+      () => 'J’espère que je t’ai manqué. Signé : ton piano.',
+      (p: WordText) => `${p.days} jours sans se voir. Tu m’as manqué. Signé : ton piano.`,
+      () => 'Coucou, c’est le piano. Je suis toujours là.',
+    ],
+    streak: [
+      (p: WordText) => `${p.days} jours de suite. Qui t’arrête ?`,
+      (p: WordText) => `${p.days} jours d’affilée. Les touches commencent à te reconnaître.`,
+      (p: WordText) => `${p.days} jours de suite. ${p.pianist} n’a qu’à bien se tenir.`,
+    ],
+    /** 8h–12h et 14h–18h. */
+    teapot: [() => 'Tu as pensé à te remplir une théière ?'],
+    /** 18h–23h. */
+    herbalTea: [() => 'N’oublie pas ta tisane.'],
+    monday: [() => 'Lundi. Les gammes, c’est maintenant ou jamais.'],
+    friday: [() => 'Vendredi. Un petit récital avant le week-end ?'],
+    sunday: [() => 'Dimanche. Le piano ne connaît pas le repos dominical.'],
+    noPlan: [() => 'Rien de prévu aujourd’hui. Improvisation libre ?'],
+    /** Nom d'un projet « morceau » tiré au hasard. */
+    piece: [
+      (p: WordText) => `${p.piece} t’attend. Il fait semblant de ne pas s’impatienter.`,
+      (p: WordText) => `Et si aujourd’hui c’était le grand jour pour ${p.piece} ?`,
+    ],
+    /** Nom d'un projet « exercice » (déchiffrage, gammes…) tiré au hasard. */
+    exercise: [
+      (p: WordText) => `Un peu de ${p.exercise} ? ${p.teacher} serait fière.`,
+      (p: WordText) => `${p.exercise} : personne n’aime, tout le monde en a besoin.`,
+    ],
+    teacherWords: [
+      (p: WordText) => `${p.teacher} serait fière de toi.`,
+      (p: WordText) => `Prochain cours avec ${p.teacher} : on l’épate ?`,
+    ],
+    composer: [
+      (p: WordText) => `${p.composer} aurait adoré t’entendre.`,
+      (p: WordText) => `Petit défi du jour : jouer comme ${p.pianist}. Ou presque.`,
+    ],
+    default: [() => 'Le piano t’attend.', () => 'Une petite session ? Même dix minutes comptent.'],
+    /** Mots d'Adrien, environ une ouverture sur cinq (cœur dans la bulle). */
+    adrien: [
+      'T’es super forte.',
+      'J’adore ce que j’entends.',
+      'Purée, belle gosse de fou la meuf.',
+      'Sacré poulet cette meuf.',
+      'Le talent de ouf, je suis impressionné.',
+      'Joue plus fort, peut-être que Houmous/Guacamole va venir.',
+      'Je t’aime.',
+      'T’es vraiment une boss.',
+    ],
+    /** Mots d'Adrien datés, « MM-JJ » → texte (ex. '12-24': 'Joyeux réveillon !'). */
+    adrienDated: {} as Record<string, string>,
   },
 
   banner: {
