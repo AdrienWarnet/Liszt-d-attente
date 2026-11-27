@@ -86,6 +86,19 @@ export const labels = {
         : 'La section sera supprimée.',
     sectionHasTime: 'Une tâche de cette section a du temps enregistré : archive ses tâches plutôt.',
     sectionDeleted: 'Section supprimée',
+    // Archivage d'un projet ou d'une section (lot 14)
+    archiveProject: 'Archiver',
+    projectArchived: 'Projet archivé',
+    projectReactivated: 'Projet réactivé',
+    archivedBanner:
+      'Projet archivé : ses tâches ne sont plus proposées. Son temps reste compté dans tes bilans.',
+    archiveHeading: 'Archive',
+    archivedTag: '(archivé)',
+    archivedSections: 'Sections archivées',
+    reactivateSection: (name: string) => `Réactiver la section ${name}`,
+    reactivateProject: 'Réactiver le projet',
+    sectionReactivated: 'Section réactivée',
+    archivedSectionTasks: (n: number) => `${n} ${plural(n, 'tâche', 'tâches')}`,
   },
 
   editor: {
@@ -107,6 +120,9 @@ export const labels = {
     archiveTask: 'Archiver',
     archiveTaskLabel: (label: string) => `Archiver la tâche ${label}`,
     taskArchived: 'sera archivée',
+    archiveSection: 'Archiver',
+    archiveSectionLabel: (name: string) => `Archiver la section ${name}`,
+    sectionArchived: (name: string) => `« ${name} » sera archivée à l’enregistrement`,
     restore: 'Rétablir',
     restoreLabel: (label: string) => `Rétablir ${label}`,
     hint: 'Rien n’est enregistré tant que tu n’as pas touché « Enregistrer ».',

@@ -1,7 +1,7 @@
 import { toDay, weekDays } from './dates'
 import { db } from './db'
 import { formatDuration, sumNullable } from './durations'
-import { listProjects, type ProjectColor } from './projects'
+import { isTaskAvailable, listProjects, type ProjectColor } from './projects'
 import {
   groupByProject,
   listRealEntries,
@@ -131,7 +131,7 @@ export async function getDayPlan(day: Day): Promise<ProjectGroup<PlannedTask>[]>
     .filter((p) => contexts.has(p.taskId))
     .map((p) => {
       const ctx = contexts.get(p.taskId)!
-      return { ...ctx, durationSec: p.durationSec, archived: ctx.task.status === 'archived' }
+      return { ...ctx, durationSec: p.durationSec, archived: !isTaskAvailable(ctx) }
     })
     .sort(
       (a, b) =>
@@ -203,12 +203,14 @@ export async function getWeekOverview(weekStart: WeekStart, now: Timestamp): Pro
   })
 
   const projectPlans = await db.projectWeekPlans.where('weekStart').equals(weekStart).toArray()
-  const projects = (await listProjects()).map(({ project, color }) => ({
-    project,
-    color,
-    planned: projectPlans.find((p) => p.projectId === project.id)?.durationSec ?? null,
-    real: real.byProject.get(project.id) ?? null,
-  }))
+  const projects: WeekProjectRow[] = []
+  for (const { project, color, archived } of await listProjects()) {
+    const planned = projectPlans.find((p) => p.projectId === project.id)?.durationSec ?? null
+    const realSec = real.byProject.get(project.id) ?? null
+    // Lot 14 : un projet archivé n'apparaît que s'il a du prévu ou du réel cette semaine.
+    if (archived && planned === null && realSec === null) continue
+    projects.push({ project, color, planned, real: realSec })
+  }
   const plannedTotal = sumNullable(projects.map((p) => p.planned))
 
   return {
@@ -278,7 +280,7 @@ export async function getDayTasks(day: Day, now: Timestamp): Promise<DayTasks> {
       ...ctx,
       plannedSec,
       realSec: realByTask.get(taskId) ?? null,
-      archived: ctx.task.status === 'archived',
+      archived: !isTaskAvailable(ctx),
     }
   }
   const planned = plans

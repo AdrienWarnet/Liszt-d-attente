@@ -146,3 +146,30 @@ describe('Modifier un projet (lot 5)', () => {
     expect((await structure(p.id))[0][1]).toEqual(['m. 23-30', 'm. 45-52'])
   })
 })
+
+describe('Archiver une section dans l’éditeur (lot 14)', () => {
+  it('« Archiver » puis Enregistrer : la section est archivée avec ses tâches, « Rétablir » annule', async () => {
+    const p = await createProject({ name: 'Ballade' })
+    const s1 = await createSection(p.id, 'Page 1')
+    await createTask(s1.id, 'Lignes 3 et 4')
+    const coda = await createSection(p.id, 'Coda')
+    await createTask(coda.id, 'Arpèges')
+    renderApp(`/projets/${p.id}/modifier`)
+    await userEvent.click(
+      await screen.findByRole('button', { name: labels.editor.archiveSectionLabel('Page 1') }),
+    )
+    expect(screen.getByText(labels.editor.sectionArchived('Page 1'))).toBeInTheDocument()
+    await userEvent.click(
+      screen.getByRole('button', { name: labels.editor.restoreLabel('Page 1') }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: labels.editor.archiveSectionLabel('Coda') }),
+    )
+    await userEvent.click(save())
+    await vi.waitFor(async () =>
+      expect((await db.sections.get(coda.id))?.archivedAt).toBeTypeOf('number'),
+    )
+    expect((await db.sections.get(s1.id))?.archivedAt ?? null).toBeNull()
+    expect(await db.tasks.where('sectionId').equals(coda.id).count()).toBe(1)
+  })
+})
