@@ -14,6 +14,7 @@ import type { Timestamp } from '../data/types'
 import { isPlannedTaskDone } from '../data/week'
 import { labels } from '../labels'
 import { AddTasksSheet } from './session/AddTasksSheet'
+import { DayWordBubble } from './session/DayWordBubble'
 import { RunningSession } from './session/RunningSession'
 
 const TODAY_LINE = 'today-line'
@@ -150,6 +151,7 @@ export function SessionScreen() {
 
   return (
     <Screen title={labels.tabs.session} subtitle={formatDayLabel(today())} hideBanner>
+      {current === null && <DayWordBubble />}
       {current === null && <IdleSession onStarted={setAdding} />}
       {current && <RunningSession session={current} onAddTasks={() => setAdding(current.id)} />}
       {adding && <AddTasksSheet sessionId={adding} onClose={() => setAdding(null)} />}

@@ -301,3 +301,50 @@ describe('Accueil : fait aujourd’hui et avancement du prévu (lot 13)', () => 
     expect(router.state.location.pathname).toBe('/semaine/jour/2026-11-09')
   })
 })
+
+describe('Mot du jour (lot 15)', () => {
+  beforeEach(async () => {
+    const { resetOpenings } = await import('../data/dayWordStore')
+    resetOpenings()
+    localStorage.clear()
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('un message à l’ouverture ; ✕ le ferme ; réouverture 2 min après : message « déjà »', async () => {
+    const { registerOpening } = await import('../data/dayWordStore')
+    vi.spyOn(Math, 'random').mockReturnValue(0.9)
+    await setup()
+    registerOpening(Date.now())
+    renderApp('/')
+    const bubble = await screen.findByTestId('day-word')
+    expect(bubble.textContent).not.toBe('')
+    await userEvent.click(within(bubble).getByRole('button', { name: labels.dayWord.close }))
+    expect(screen.queryByTestId('day-word')).toBeNull()
+
+    registerOpening(Date.now() + 2 * 60_000)
+    const again = await screen.findByTestId('day-word')
+    expect(labels.dayWord.again.map((t) => t())).toContain(again.querySelector('p')!.textContent)
+  })
+
+  it('mot d’Adrien : cœur et « Un mot d’Adrien » pour le lecteur d’écran', async () => {
+    const { registerOpening } = await import('../data/dayWordStore')
+    vi.spyOn(Math, 'random').mockReturnValue(0.1) // < 1/5 : mot d'Adrien
+    await setup()
+    registerOpening(Date.now())
+    renderApp('/')
+    const bubble = await screen.findByTestId('day-word')
+    expect(bubble).toHaveTextContent(`${labels.dayWord.fromAdrien} : ${labels.dayWord.adrien[0]}`)
+    expect(bubble).toHaveTextContent('♥')
+  })
+
+  it('pas de mot pendant une session en cours', async () => {
+    const { registerOpening } = await import('../data/dayWordStore')
+    const { startSession } = await import('../data/sessions')
+    await setup()
+    await startSession()
+    registerOpening(Date.now())
+    renderApp('/')
+    expect(await screen.findByText(labels.session.empty)).toBeInTheDocument()
+    expect(screen.queryByTestId('day-word')).toBeNull()
+  })
+})
