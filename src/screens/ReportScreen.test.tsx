@@ -56,12 +56,11 @@ describe('Écran Bilan hebdo (6.4)', () => {
     expect(screen.queryByRole('region', { name: labels.report.byDay })).toBeNull()
   })
 
-  it('tuiles, phrase d’écart, aucun « 0:00 » pour une valeur non saisie, aucun rouge', async () => {
+  it('tuiles budget et réel sans phrase d’écart (lot 11), aucun « 0:00 » non saisi, aucun rouge', async () => {
     await setup()
     renderApp('/bilan')
-    expect(
-      await screen.findByText(labels.report.realGap('1:30 au-dessus du budget')),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(labels.report.plannedProjects)).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/au-dessus du budget|sous le budget|sur le budget/)
     expect(screen.getByText(labels.report.plannedProjects).nextSibling).toHaveTextContent('4:00')
     expect(
       screen.getByText(labels.report.budget, { selector: 'span.block' }).nextSibling,
@@ -74,13 +73,13 @@ describe('Écran Bilan hebdo (6.4)', () => {
     renderApp('/bilan')
     const chart = await screen.findByRole('region', { name: labels.report.byDay })
     expect(within(chart).getByText('mar. 10 nov.')).toBeInTheDocument()
-    expect(chart).toHaveTextContent('1:00 au-dessus du budget')
+    expect(chart).not.toHaveTextContent(/au-dessus|sous le budget/)
     await userEvent.click(within(chart).getByRole('button', { name: 'lun. 9 nov.' }))
     expect(within(chart).getByRole('button', { name: 'lun. 9 nov.' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    expect(chart).toHaveTextContent('0:30 au-dessus du budget')
+    expect(chart).not.toHaveTextContent(/au-dessus|sous le budget/)
     await userEvent.click(within(chart).getByRole('button', { name: 'mer. 11 nov.' }))
     expect(chart).toHaveTextContent(labels.report.chart.noBudget)
   })

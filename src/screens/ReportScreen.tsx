@@ -108,7 +108,6 @@ function ProjectCard({ p }: { p: ReportProject }) {
 function Dashboard({ report }: { report: WeeklyReport }) {
   const words = labels.report
   const [selected, setSelected] = useState<number | null>(null)
-  const gap = formatGap(report.week.real, report.week.budget)
   const withReal = report.projects.filter((p) => p.real)
 
   return (
@@ -133,11 +132,15 @@ function Dashboard({ report }: { report: WeeklyReport }) {
           { label: words.plannedProjects, value: formatDuration(report.week.plannedProjects) },
         ]}
       />
-      <Bar value={report.week.real} reference={report.week.budget} />
-      <p className={`${ui.fact} mt-1.5 mb-3.5`}>
-        {gap ? words.realGap(gap) : words.noBudget}
-        {report.live && words.liveNote}
-      </p>
+      <Bar value={report.week.real} reference={report.week.budget} beyondIsGood />
+      {/* Lot 11 : budget et réalisé seulement, sans phrase d'écart. */}
+      {(report.week.budget === null || report.live) && (
+        <p className={`${ui.fact} mt-1.5`}>
+          {report.week.budget === null && words.noBudget}
+          {report.live && words.liveNote}
+        </p>
+      )}
+      <div className="mb-3.5" />
 
       <section className={ui.panel} aria-label={words.byDay}>
         <h3 className="text-[15px] font-bold">{words.byDay}</h3>

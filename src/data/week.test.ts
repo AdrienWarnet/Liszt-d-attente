@@ -233,14 +233,21 @@ describe('vue Jour : fait et imprévues (lot 7)', () => {
   })
 })
 
-describe('reste sur le budget (lot 9)', () => {
-  it('reste, pile, au-dessus ; null sans budget ; aucun réel = tout le budget reste', async () => {
+describe('reste sur le budget (lots 9 et 11)', () => {
+  it('reste, pile, au-delà ; null sans budget ; aucun réel = tout le budget reste', async () => {
     const { formatRemaining } = await import('./week')
-    expect(formatRemaining(1 * H, 1.5 * H)).toBe('Reste 0:30')
-    expect(formatRemaining(1 * H, 1.5 * H, false)).toBe('reste 0:30')
-    expect(formatRemaining(null, 1.5 * H)).toBe('Reste 1:30')
-    expect(formatRemaining(1.5 * H + 30, 1.5 * H)).toBe('pile dans le budget')
-    expect(formatRemaining(2 * H, 1.5 * H)).toBe('0:30 au-dessus du budget')
+    const text = (...args: Parameters<typeof formatRemaining>) => formatRemaining(...args)?.text
+    expect(text(1 * H, 1.5 * H)).toBe('Reste 0:30')
+    expect(text(1 * H, 1.5 * H, false)).toBe('reste 0:30')
+    expect(text(null, 1.5 * H)).toBe('Reste 1:30')
+    expect(text(1.5 * H + 30, 1.5 * H)).toBe('pile dans le budget')
     expect(formatRemaining(1 * H, null)).toBeNull()
+  })
+
+  it('au-delà du budget : « +0:30 sur le budget », marqué comme bonne nouvelle', async () => {
+    const { formatRemaining } = await import('./week')
+    expect(formatRemaining(2 * H, 1.5 * H)).toEqual({ text: '+0:30 sur le budget', beyond: true })
+    expect(formatRemaining(1 * H, 1.5 * H)?.beyond).toBe(false)
+    expect(formatRemaining(1.5 * H, 1.5 * H)?.beyond).toBe(false)
   })
 })

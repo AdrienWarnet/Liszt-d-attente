@@ -32,7 +32,7 @@ Utilisatrice unique : Adele, pianiste (cours avec Jenifer). Elle planifie son tr
 - R10. Temps prévu projet : par projet et par semaine, facultatif.
 - R11. Temps prévu tâche : par tâche et par jour, facultatif.
 - R11b. Tâche marquable « prévue » un jour sans durée (durée `null`, marquage vrai).
-- R12. **RÈGLE MISE À JOUR (proto validé le 07/11/2026)** — Les dépassements du réel (réel > budget, réel > prévu) restent un constat neutre (couleur `ink`, pas de rouge). **Exception** : un temps prévu supérieur au budget (jour ou semaine) est signalé en rouge (`over`) avec « ▲ » et une phrase (« ▲ 0:30 au-dessus du budget de la semaine »). Ni popup ni blocage. Écart de moins d'une minute = « pile dans le budget ».
+- R12. **RÈGLE MISE À JOUR (lot 11, 27/11/2026)** — Réel > budget : une bonne nouvelle pour Adele (elle veut travailler le plus possible) : « +1:20 sur le budget » en vert, barre verte ; le Bilan n'affiche que budget et réalisé, sans phrase d'écart. Réel > prévu : constat neutre (couleur `ink`, pas de rouge). **Exception** : un temps prévu supérieur au budget (jour ou semaine) est signalé en rouge (`over`) avec « ▲ » et une phrase (« ▲ 0:30 au-dessus du budget de la semaine »). Ni popup ni blocage. Écart de moins d'une minute = « pile dans le budget ».
   _Ancienne version : dépassements (prévu > budget, réel > budget, réel > prévu) : constat affiché, jamais d'alerte ni de blocage._
 
 **Planning**

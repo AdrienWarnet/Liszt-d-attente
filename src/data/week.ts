@@ -290,19 +290,27 @@ export async function getDayTasks(day: Day, now: Timestamp): Promise<DayTasks> {
 
 // ---------- Reste sur le budget (lot 9) ----------
 
+export interface RemainingStatus {
+  text: string
+  /** Réel au-delà du budget : une bonne nouvelle pour Adele, affichée en vert (lot 11). */
+  beyond: boolean
+}
+
 /**
- * Ce qui reste du budget après le réel : « Reste 0:40 » ; au-delà, constat neutre
- * « 0:20 au-dessus du budget » ; à moins d'une minute, « pile dans le budget ».
+ * Ce qui reste du budget après le réel : « Reste 0:40 » ; à moins d'une minute,
+ * « pile dans le budget » ; au-delà, « +0:20 sur le budget » (lot 11, jamais en rouge).
  * `null` si le budget n'est pas saisi.
  */
 export function formatRemaining(
   real: DurationSec | null,
   budget: DurationSec | null,
   capitalized = true,
-): string | null {
+): RemainingStatus | null {
   if (budget === null) return null
   const rest = budget - (real ?? 0)
-  if (Math.abs(rest) < GAP_THRESHOLD_SEC) return labels.gap.budget.even
-  if (rest > 0) return labels.gap.remaining(formatDuration(rest), capitalized)
-  return `${formatDuration(-rest)} ${labels.gap.budget.above}`
+  if (Math.abs(rest) < GAP_THRESHOLD_SEC) return { text: labels.gap.budget.even, beyond: false }
+  if (rest > 0) {
+    return { text: labels.gap.remaining(formatDuration(rest), capitalized), beyond: false }
+  }
+  return { text: labels.gap.beyondBudget(formatDuration(-rest)), beyond: true }
 }

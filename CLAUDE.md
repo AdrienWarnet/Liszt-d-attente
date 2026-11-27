@@ -87,7 +87,7 @@ Les noms marqués *(provisoire)* sont à valider avec Adele : les centraliser da
 | Photo de cahier | Photo de cahier *(provisoire)* | Photo rattachée à un projet (P2). |
 | Note de cours | Note de cours *(provisoire)* | Notes après un cours avec Jenifer (P2). |
 
-Ton de l'interface : sobre, tutoiement, aucun message culpabilisant. Un dépassement du réel est un **constat** neutre (« 1:20 au-dessus du budget », couleur `ink`), jamais une popup ni un blocage. **Seule exception** : un temps **prévu** supérieur au budget (jour ou semaine) est signalé en rouge `over` avec « ▲ » et une phrase (R12).
+Ton de l'interface : sobre, tutoiement, aucun message culpabilisant. Pour Adele, travailler **plus** que son budget est une bonne nouvelle (lot 11) : réel au-delà du budget = « +1:20 sur le budget » en vert `felt`, barre verte ; en dessous, « Reste 0:40 », jamais en rouge ; le Bilan montre budget et réalisé sans phrase d'écart. Réel au-delà du **prévu** : constat neutre (`ink`). Jamais de popup ni de blocage. **Seule exception** : un temps **prévu** supérieur au budget (jour ou semaine) est signalé en rouge `over` avec « ▲ » et une phrase (R12).
 
 ## Design
 - **Référence** : `docs/design/proto-piano.html` (prototype cliquable validé par le PO le 07/11/2026, à ouvrir dans un navigateur en largeur téléphone). Toute UI suit ce proto : structure d'écran, composants, libellés, comportements. Le proto est une maquette : ne pas copier son code, reproduire son rendu en React + Tailwind avec `src/data/`. Si le proto contredit une règle de ce fichier ou de `docs/brief.md`, la règle gagne et l'écart est signalé au PO.

@@ -101,7 +101,7 @@ describe('Onglet Semaine', () => {
     await vi.waitFor(() => expect(weekTotal()).toBe('0:45'))
   })
 
-  it('jour courant repéré, réel et tâches prévues sur la ligne, aucun rouge si le réel dépasse', async () => {
+  it('jour courant repéré, réel et tâches prévues sur la ligne ; au-delà du budget : « +0:20 » en vert', async () => {
     const p = await createProject({ name: 'Ballade' })
     const s = await createSection(p.id, 'Page 1')
     const t = await createTask(s.id, 'Lignes 3 et 4')
@@ -112,11 +112,11 @@ describe('Onglet Semaine', () => {
     const row = await screen.findByRole('button', { name: labels.week.dayDetail('lun. 9 nov.') })
     await vi.waitFor(() => expect(row).toHaveTextContent('Réel 1:20 · 1 tâche'))
     expect(row).toHaveTextContent(labels.week.today)
-    expect(row.querySelector('[data-over]')).not.toBeNull() // barre `ink`
-    expect(document.querySelector('.text-over, .bg-over, .bg-over-soft')).toBeNull()
+    expect(row.querySelector('[data-over]')).toHaveClass('bg-felt') // lot 11 : barre verte
+    expect(document.querySelector('.text-over, .bg-over, .bg-over-soft, .bg-ink')).toBeNull()
     // Lot 9 : Avancement et ligne du jour disent ce qui reste, ou le dépassement (constat neutre).
-    expect(screen.getByText('0:20 au-dessus du budget')).toBeInTheDocument()
-    expect(row).toHaveTextContent('Réel 1:20 · 1 tâche · 0:20 au-dessus du budget')
+    expect(screen.getAllByText('+0:20 sur le budget')[0]).toHaveClass('text-felt')
+    expect(row).toHaveTextContent('Réel 1:20 · 1 tâche · +0:20 sur le budget')
     expect(within(row).queryByText(/tâches/)).toBeNull()
   })
 

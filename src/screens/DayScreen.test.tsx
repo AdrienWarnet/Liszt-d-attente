@@ -162,7 +162,7 @@ describe('Vue Jour : fait et imprévues (lot 7)', () => {
 })
 
 describe('Vue Jour : carte Budget · Réel (lot 8, revu par le PO)', () => {
-  it('le réel compte les imprévues ; son écart reste neutre même au-dessus du budget', async () => {
+  it('le réel compte les imprévues ; au-delà du budget : « +0:10 sur le budget » en vert, barre verte', async () => {
     const { addManualEntry } = await import('../data/sessions')
     const { a, c } = await setup()
     await db.dailyBudgets.put({ day: DAY, durationSec: 3600 })
@@ -171,8 +171,9 @@ describe('Vue Jour : carte Budget · Réel (lot 8, revu par le PO)', () => {
     await addManualEntry(c.id, DAY, 2400) // imprévue
     renderApp(`/semaine/jour/${DAY}`)
     const real = await screen.findByTestId('day-real')
-    await vi.waitFor(() => expect(real).toHaveTextContent('1:100:10 au-dessus du budget'))
-    expect(real.querySelector('.text-over')).toBeNull()
+    await vi.waitFor(() => expect(real).toHaveTextContent('1:10+0:10 sur le budget'))
+    expect(within(real).getByText('+0:10 sur le budget')).toHaveClass('text-felt')
+    expect(document.querySelector('.text-over, .bg-ink')).toBeNull()
     expect(screen.queryByTestId('day-planned')).toBeNull() // carte : Budget et Réel seulement
   })
 })

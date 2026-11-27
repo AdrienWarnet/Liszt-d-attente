@@ -4,6 +4,7 @@ import { Bar } from '../components/Bar'
 import { DurationInput } from '../components/DurationInput'
 import { CloseIcon } from '../components/icons'
 import { ProjectGroupHeader } from '../components/ProjectGroupHeader'
+import { Remaining } from '../components/Remaining'
 import { Screen } from '../components/Screen'
 import { Sheet } from '../components/Sheet'
 import { TaskChecklist } from '../components/TaskChecklist'
@@ -141,11 +142,15 @@ export function DayScreen() {
             <span>{labels.day.real}</span>
             <span className="text-right">
               <span className="font-semibold tabular-nums">{formatDuration(overview.real)}</span>
-              {realGap && <small className="block text-xs text-muted">{realGap}</small>}
+              {realGap && (
+                <small className="block text-xs text-muted">
+                  <Remaining status={realGap} />
+                </small>
+              )}
             </span>
           </div>
           <div className="pb-1.5">
-            <Bar value={overview.real} reference={overview.budget} />
+            <Bar value={overview.real} reference={overview.budget} beyondIsGood />
           </div>
         </div>
       )}

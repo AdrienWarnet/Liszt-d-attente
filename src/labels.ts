@@ -133,6 +133,8 @@ export const labels = {
     budget: { above: 'au-dessus du budget', below: 'sous le budget', even: 'pile dans le budget' },
     planned: { above: 'au-dessus du prévu', below: 'sous le prévu', even: 'pile dans le prévu' },
     remaining: (rest: string, capitalized = true) => `${capitalized ? 'Reste' : 'reste'} ${rest}`,
+    /** Lot 11 : dépasser le budget est une bonne nouvelle (affiché en vert). */
+    beyondBudget: (extra: string) => `+${extra} sur le budget`,
   },
 
   week: {
@@ -275,7 +277,6 @@ export const labels = {
     budget: 'Budget',
     plannedProjects: 'Prévu projets',
     live: 'en direct',
-    realGap: (gap: string) => `Réel ${gap}.`,
     noBudget: 'Budget non saisi.',
     liveNote: ' La session en cours est comptée en direct.',
     byDay: 'Par jour',
@@ -299,7 +300,6 @@ export const labels = {
       realLegend: 'Réel',
       budgetLegend: 'Budget',
       plannedLegend: 'Prévu',
-      overBudget: 'Au-dessus du budget',
       overPlanned: 'Au-dessus du prévu',
       noBudget: 'Budget non saisi',
       noPlan: 'Pas de temps prévu',
