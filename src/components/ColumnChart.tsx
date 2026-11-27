@@ -38,11 +38,13 @@ function topRounded(x: number, y: number, w: number, h: number, className: strin
 
 /**
  * Graphique en colonnes du bilan (SVG maison) : la référence est une colonne claire en
- * pointillés, le réel la remplit, la part au-dessus de la référence est en `ink`.
+ * pointillés, le réel la remplit, la part au-dessus du prévu est en `ink`. Au-dessus du
+ * budget, la colonne reste `felt` : une bonne nouvelle pour Adele (lot 11).
  */
 export function ColumnChart({ columns, selected, onSelect, kind }: ColumnChartProps) {
   const words = labels.report.chart
   const refWord = kind === 'budget' ? words.budgetLegend : words.plannedLegend
+  const beyondClass = kind === 'budget' ? 'fill-felt/45' : 'fill-ink'
   const peak = Math.max(3600, ...columns.map((c) => Math.max(c.real ?? 0, c.reference ?? 0)))
   const hours = Math.ceil(peak / 3600)
   const step = hours > 6 ? 2 : 1
@@ -64,7 +66,9 @@ export function ColumnChart({ columns, selected, onSelect, kind }: ColumnChartPr
   }
 
   const current = columns[selected]
-  const gap = current && formatGap(current.real, current.reference, kind)
+  // Lot 11 : face au budget, pas de phrase d'écart (budget et réalisé seulement).
+  const gap =
+    current && kind === 'planned' ? formatGap(current.real, current.reference, kind) : null
 
   return (
     <div>
@@ -121,7 +125,7 @@ export function ColumnChart({ columns, selected, onSelect, kind }: ColumnChartPr
                         width={bw}
                         height={BASE - y(inBudget)}
                       />
-                      {topRounded(x, y(r), bw, Math.max(0, y(inBudget) - y(r) - 2), 'fill-ink')}
+                      {topRounded(x, y(r), bw, Math.max(0, y(inBudget) - y(r) - 2), beyondClass)}
                     </>
                   ) : (
                     topRounded(x, y(inBudget), bw, BASE - y(inBudget), 'fill-felt')
@@ -171,10 +175,12 @@ export function ColumnChart({ columns, selected, onSelect, kind }: ColumnChartPr
           <i className="mr-1.5 inline-block h-2.5 w-3 rounded-[3px] border border-dashed border-felt bg-felt-soft align-middle" />
           {refWord}
         </span>
-        <span>
-          <i className="mr-1.5 inline-block h-2.5 w-3 rounded-[3px] bg-ink align-middle" />
-          {kind === 'budget' ? words.overBudget : words.overPlanned}
-        </span>
+        {kind === 'planned' && (
+          <span>
+            <i className="mr-1.5 inline-block h-2.5 w-3 rounded-[3px] bg-ink align-middle" />
+            {words.overPlanned}
+          </span>
+        )}
       </div>
     </div>
   )

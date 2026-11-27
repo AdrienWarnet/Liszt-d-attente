@@ -162,7 +162,7 @@ describe('Vue Jour : fait et imprévues (lot 7)', () => {
 })
 
 describe('Vue Jour : carte Budget · Réel (lot 8, revu par le PO)', () => {
-  it('le réel compte les imprévues ; son écart reste neutre même au-dessus du budget', async () => {
+  it('le réel compte les imprévues ; au-delà du budget : « +0:10 sur le budget » en vert, barre verte', async () => {
     const { addManualEntry } = await import('../data/sessions')
     const { a, c } = await setup()
     await db.dailyBudgets.put({ day: DAY, durationSec: 3600 })
@@ -171,8 +171,40 @@ describe('Vue Jour : carte Budget · Réel (lot 8, revu par le PO)', () => {
     await addManualEntry(c.id, DAY, 2400) // imprévue
     renderApp(`/semaine/jour/${DAY}`)
     const real = await screen.findByTestId('day-real')
-    await vi.waitFor(() => expect(real).toHaveTextContent('1:100:10 au-dessus du budget'))
-    expect(real.querySelector('.text-over')).toBeNull()
+    await vi.waitFor(() => expect(real).toHaveTextContent('1:10+0:10 sur le budget'))
+    expect(within(real).getByText('+0:10 sur le budget')).toHaveClass('text-felt')
+    expect(document.querySelector('.text-over, .bg-ink')).toBeNull()
     expect(screen.queryByTestId('day-planned')).toBeNull() // carte : Budget et Réel seulement
+  })
+})
+
+describe('Vue Jour : sessions du jour (lot 12)', () => {
+  it('aucune session : message', async () => {
+    await setup()
+    renderApp(`/semaine/jour/${DAY}`)
+    const region = await screen.findByRole('region', { name: labels.day.sessions })
+    expect(region).toHaveTextContent(labels.day.noSessions)
+  })
+
+  it('session terminée : heures, total et tâches avec leur temps', async () => {
+    const { a, c } = await setup()
+    const start = Date.UTC(2026, 10, 10, 17, 30) // mar. 10 nov. 18:30
+    await db.sessions.add({ id: 's1', startedAt: start, endedAt: start + 75 * 60_000, day: DAY })
+    await db.sessionTasks.bulkAdd([
+      { sessionId: 's1', taskId: a.id, order: 0, correctedDurationSec: null },
+      { sessionId: 's1', taskId: c.id, order: 1, correctedDurationSec: 25 * 60 },
+    ])
+    await db.timeSegments.add({
+      id: 'g1',
+      sessionId: 's1',
+      taskId: a.id,
+      startedAt: start,
+      endedAt: start + 50 * 60_000,
+    })
+    renderApp(`/semaine/jour/${DAY}`)
+    const card = await screen.findByTestId('day-session')
+    await vi.waitFor(() => expect(card).toHaveTextContent('18:30 – 19:451:15'))
+    expect(card).toHaveTextContent('m. 23-30Ballade › Passages0:50')
+    expect(card).toHaveTextContent('SonatineDéchiffrage › Clementi0:25')
   })
 })

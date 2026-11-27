@@ -34,16 +34,16 @@ Avant chaque ticket, lire : ce fichier, `docs/brief.md` (règles métier R1–R2
 - Horodatages = `number` (epoch ms).
 - IDs = `crypto.randomUUID()`.
 - Chrono : temps **toujours calculé** depuis les horodatages (`(endedAt ?? Date.now()) - startedAt`), jamais par un compteur incrémenté (les timers sont suspendus écran verrouillé). Le `setInterval` d'affichage ne sert qu'à rafraîchir l'écran.
-- Archivage et suppression de projet ne suppriment **jamais** le temps passé (suppression logique).
+- Archivage et suppression de projet ne suppriment **jamais** le temps passé (suppression logique). Un projet ou une section archivé (lot 14) sort des listes de tâches, reste visible à part (« Archive », « Sections archivées ») et se réactive ; `archivedAt` absent (données d'avant le lot 14) = non archivé.
 - Une section ou une tâche ne peut être supprimée (vraie suppression) que si aucun temps n'y est enregistré (lot 3) ; sinon on l'archive.
 - Toute écriture multi-tables passe par `db.transaction('rw', ...)`.
 
 ## Modèle de données (Dexie, version 1)
 | Table | Clé / index | Champs |
 |---|---|---|
-| `projects` | `id`, `deletedAt` | `name`, `startDate: string\|null`, `endDate: string\|null`, `deletedAt: number\|null`, `createdAt` |
-| `sections` | `id`, `projectId` | `projectId`, `name`, `progress: string\|null`, `order`, `createdAt` |
-| `tasks` | `id`, `sectionId`, `projectId`, `status` | `sectionId`, `projectId` (dénormalisé), `label`, `status: 'active'\|'archived'`, `archivedAt: number\|null`, `createdAt` |
+| `projects` | `id`, `deletedAt` | `name`, `startDate: string\|null`, `endDate: string\|null`, `deletedAt: number\|null`, `archivedAt?: number\|null` (lot 14, non indexé), `createdAt` |
+| `sections` | `id`, `projectId` | `projectId`, `name`, `progress: string\|null`, `order`, `archivedAt?: number\|null` (lot 14, non indexé), `kind?: 'piano'\|'table'` (lot 16, absent = piano), `createdAt` |
+| `tasks` | `id`, `sectionId`, `projectId`, `status` | `sectionId`, `projectId` (dénormalisé), `label`, `status: 'active'\|'archived'`, `archivedAt: number\|null`, `order?: number` (lot 18, non indexé, absent = après, par création), `createdAt` |
 | `sessions` | `id`, `day`, `endedAt` | `startedAt`, `endedAt: number\|null`, `day` (jour de démarrage) |
 | `sessionTasks` | `[sessionId+taskId]`, `sessionId`, `taskId` | `order`, `correctedDurationSec: number\|null` |
 | `timeSegments` | `id`, `[sessionId+taskId]`, `endedAt` | `sessionId`, `taskId`, `startedAt`, `endedAt: number\|null` |
@@ -56,7 +56,7 @@ Avant chaque ticket, lire : ce fichier, `docs/brief.md` (règles métier R1–R2
 
 Règles de calcul de référence :
 - Temps d'une tâche dans une session = `correctedDurationSec` si non `null`, sinon somme de ses segments.
-- **Temps réel** (tâche, projet, jour, semaine) = temps des sessions (rattaché à `session.day`) + saisies a posteriori (`manualEntries.day`), **y compris** tâches archivées et projets supprimés.
+- **Temps réel** (tâche, projet, jour, semaine) = temps des sessions (rattaché à `session.day`) + saisies a posteriori (`manualEntries.day`), **y compris** tâches archivées et projets supprimés. Le temps des sections « table » (lot 16) compte dans le réel ; sa part s'affiche seulement sur l'Avancement de la semaine et dans le Bilan.
 - Un seul segment ouvert (`endedAt = null`) dans toute la base. Une seule session en cours à la fois.
 - Prévu initial d'une section = premier placement, figé ; prévu revu = placement courant.
 
@@ -87,7 +87,7 @@ Les noms marqués *(provisoire)* sont à valider avec Adele : les centraliser da
 | Photo de cahier | Photo de cahier *(provisoire)* | Photo rattachée à un projet (P2). |
 | Note de cours | Note de cours *(provisoire)* | Notes après un cours avec Jenifer (P2). |
 
-Ton de l'interface : sobre, tutoiement, aucun message culpabilisant. Un dépassement du réel est un **constat** neutre (« 1:20 au-dessus du budget », couleur `ink`), jamais une popup ni un blocage. **Seule exception** : un temps **prévu** supérieur au budget (jour ou semaine) est signalé en rouge `over` avec « ▲ » et une phrase (R12).
+Ton de l'interface : sobre, tutoiement, aucun message culpabilisant. Pour Adele, travailler **plus** que son budget est une bonne nouvelle (lot 11) : réel au-delà du budget = « +1:20 sur le budget » en vert `felt`, barre verte ; en dessous, « Reste 0:40 », jamais en rouge ; le Bilan montre budget et réalisé sans phrase d'écart. Réel au-delà du **prévu** : constat neutre (`ink`). Jamais de popup ni de blocage. **Seule exception** : un temps **prévu** supérieur au budget (jour ou semaine) est signalé en rouge `over` avec « ▲ » et une phrase (R12).
 
 ## Design
 - **Référence** : `docs/design/proto-piano.html` (prototype cliquable validé par le PO le 07/11/2026, à ouvrir dans un navigateur en largeur téléphone). Toute UI suit ce proto : structure d'écran, composants, libellés, comportements. Le proto est une maquette : ne pas copier son code, reproduire son rendu en React + Tailwind avec `src/data/`. Si le proto contredit une règle de ce fichier ou de `docs/brief.md`, la règle gagne et l'écart est signalé au PO.

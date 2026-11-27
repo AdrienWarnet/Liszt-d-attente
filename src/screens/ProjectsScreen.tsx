@@ -18,11 +18,13 @@ function projectLine(project: Project, activeTaskCount: number) {
 
 /** Onglet Projets (proto `V.projets`). */
 export function ProjectsScreen() {
-  const projects = useProjects()
+  const all = useProjects()
+  const projects = all?.filter((p) => !p.archived)
+  const archived = all?.filter((p) => p.archived) ?? []
 
   return (
     <Screen title={labels.tabs.projects}>
-      {projects?.length === 0 && <p className={`${ui.fact} mb-4`}>{labels.projects.empty}</p>}
+      {all?.length === 0 && <p className={`${ui.fact} mb-4`}>{labels.projects.empty}</p>}
 
       {projects?.map(({ project, activeTaskCount }) => (
         <Link
@@ -41,6 +43,23 @@ export function ProjectsScreen() {
       <Link to="/revue" className={`${ui.link} mt-2 block`}>
         {labels.projects.reviewLink}
       </Link>
+
+      {/* Lot 14 : projets archivés, en bas, réactivables depuis leur détail. */}
+      {archived.length > 0 && (
+        <section aria-label={labels.projects.archiveHeading}>
+          <p className={ui.label}>{labels.projects.archiveHeading}</p>
+          {archived.map(({ project, activeTaskCount }) => (
+            <Link
+              key={project.id}
+              to={`/projets/${project.id}`}
+              className="mb-2.5 block rounded-2xl border border-dashed border-line px-4 py-3 text-muted"
+            >
+              <strong className="block text-[15px]">{project.name}</strong>
+              <span className={ui.crumb}>{projectLine(project, activeTaskCount)}</span>
+            </Link>
+          ))}
+        </section>
+      )}
     </Screen>
   )
 }

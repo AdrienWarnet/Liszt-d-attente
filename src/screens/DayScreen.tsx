@@ -4,6 +4,7 @@ import { Bar } from '../components/Bar'
 import { DurationInput } from '../components/DurationInput'
 import { CloseIcon } from '../components/icons'
 import { ProjectGroupHeader } from '../components/ProjectGroupHeader'
+import { Remaining } from '../components/Remaining'
 import { Screen } from '../components/Screen'
 import { Sheet } from '../components/Sheet'
 import { TaskChecklist } from '../components/TaskChecklist'
@@ -31,6 +32,7 @@ import {
   type WeekDayRow,
 } from '../data/week'
 import { labels } from '../labels'
+import { DaySessions } from './day/DaySessions'
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
@@ -141,11 +143,15 @@ export function DayScreen() {
             <span>{labels.day.real}</span>
             <span className="text-right">
               <span className="font-semibold tabular-nums">{formatDuration(overview.real)}</span>
-              {realGap && <small className="block text-xs text-muted">{realGap}</small>}
+              {realGap && (
+                <small className="block text-xs text-muted">
+                  <Remaining status={realGap} />
+                </small>
+              )}
             </span>
           </div>
           <div className="pb-1.5">
-            <Bar value={overview.real} reference={overview.budget} />
+            <Bar value={overview.real} reference={overview.budget} beyondIsGood />
           </div>
         </div>
       )}
@@ -238,6 +244,8 @@ export function DayScreen() {
           ))}
         </section>
       )}
+
+      <DaySessions day={day} now={now} />
 
       {planning && <PlanSheet day={day} planned={plannedIds} onClose={() => setPlanning(false)} />}
     </Screen>

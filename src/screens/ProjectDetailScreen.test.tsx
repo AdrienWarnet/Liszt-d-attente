@@ -102,3 +102,47 @@ describe('Supprimer un projet', () => {
     expect(await db.tasks.count()).toBe(1)
   })
 })
+
+describe('Archiver un projet ou une section (lot 14)', () => {
+  it('archiver le projet : bandeau, « Archive » en bas de la liste, réactiver', async () => {
+    const p = await createProject({ name: 'Ballade' })
+    await createProject({ name: 'Sonatine' })
+    const router = renderApp(`/projets/${p.id}`)
+    await userEvent.click(
+      await screen.findByRole('button', { name: labels.projects.archiveProject }),
+    )
+    expect(await screen.findByText(labels.projects.archivedBanner)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: labels.projects.archiveProject })).toBeNull()
+
+    await router.navigate('/projets')
+    const archive = await screen.findByRole('region', { name: labels.projects.archiveHeading })
+    expect(within(archive).getByText('Ballade')).toBeInTheDocument()
+    expect(within(archive).queryByText('Sonatine')).toBeNull()
+
+    await userEvent.click(within(archive).getByText('Ballade'))
+    await userEvent.click(
+      await screen.findByRole('button', { name: labels.projects.reactivateProject }),
+    )
+    expect(
+      await screen.findByRole('button', { name: labels.projects.archiveProject }),
+    ).toBeInTheDocument()
+    expect((await db.projects.get(p.id))?.archivedAt).toBeNull()
+  })
+
+  it('section archivée : en bas, « Sections archivées », réactivable', async () => {
+    const p = await createProject({ name: 'Ballade' })
+    await createSection(p.id, 'Page 1')
+    const coda = await createSection(p.id, 'Coda')
+    await createTask(coda.id, 'Arpèges')
+    await db.sections.update(coda.id, { archivedAt: Date.now() })
+    renderApp(`/projets/${p.id}`)
+    const archived = await screen.findByRole('region', { name: labels.projects.archivedSections })
+    expect(archived).toHaveTextContent('Coda1 tâche')
+    expect(screen.queryByRole('region', { name: 'Coda' })).toBeNull()
+    await userEvent.click(
+      within(archived).getByRole('button', { name: labels.projects.reactivateSection('Coda') }),
+    )
+    expect(await screen.findByRole('region', { name: 'Coda' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: labels.projects.archivedSections })).toBeNull()
+  })
+})

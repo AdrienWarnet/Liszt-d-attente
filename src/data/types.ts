@@ -14,6 +14,11 @@ export interface Project {
   endDate: Day | null
   /** Suppression logique : le temps passé reste compté. */
   deletedAt: Timestamp | null
+  /**
+   * Archivage (lot 13) : le projet sort des listes de tâches, reste en bas de l'onglet
+   * Projets, réactivable ; son temps reste compté. Absent des données d'avant le lot 13 = non archivé.
+   */
+  archivedAt?: Timestamp | null
   createdAt: Timestamp
 }
 
@@ -23,8 +28,14 @@ export interface Section {
   name: string
   progress: string | null
   order: number
+  /** Archivage (lot 13), comme pour un projet. Absent = non archivée. */
+  archivedAt?: Timestamp | null
+  /** Lot 16 : travail au piano ou sur table (analyse…). Absent = piano. */
+  kind?: SectionKind
   createdAt: Timestamp
 }
+
+export type SectionKind = 'piano' | 'table'
 
 export type TaskStatus = 'active' | 'archived'
 
@@ -36,6 +47,8 @@ export interface Task {
   label: string
   status: TaskStatus
   archivedAt: Timestamp | null
+  /** Lot 18 : rang dans sa section (écran d'édition). Absent = après les autres, par création. */
+  order?: number
   createdAt: Timestamp
 }
 

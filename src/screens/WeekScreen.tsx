@@ -1,6 +1,8 @@
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Bar } from '../components/Bar'
 import { DurationInput } from '../components/DurationInput'
+import { KindSplit } from '../components/KindSplit'
+import { Remaining } from '../components/Remaining'
 import { Screen } from '../components/Screen'
 import { ui } from '../components/ui'
 import { useNow } from '../components/useNow'
@@ -14,6 +16,7 @@ import { labels } from '../labels'
 import { PlannedByProject } from './week/PlannedByProject'
 
 function ProgressPanel({ week }: { week: WeekOverview['week'] }) {
+  const rest = formatRemaining(week.real, week.budget)
   return (
     <div className={ui.panel}>
       <div className="flex items-center justify-between gap-3">
@@ -23,11 +26,12 @@ function ProgressPanel({ week }: { week: WeekOverview['week'] }) {
         </span>
       </div>
       <div className="mt-1.5">
-        <Bar value={week.real} reference={week.budget} />
+        <Bar value={week.real} reference={week.budget} beyondIsGood />
       </div>
       <p className={`${ui.fact} mt-1.5`}>
-        {week.budget === null ? labels.week.enterBudget : formatRemaining(week.real, week.budget)}
+        {rest ? <Remaining status={rest} /> : labels.week.enterBudget}
       </p>
+      <KindSplit real={week.real} table={week.realTable} />
     </div>
   )
 }
@@ -55,16 +59,17 @@ function DailyBudgets({ overview, ws }: { overview: WeekOverview; ws: WeekStart 
                   {d.isToday && <span className="text-xs text-felt"> · {labels.week.today}</span>}
                 </span>
                 <small className="font-medium text-muted tabular-nums">
-                  {[
-                    labels.week.dayLine(formatDuration(d.real), d.plannedTaskCount),
-                    formatRemaining(d.real, d.budget, false),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  {labels.week.dayLine(formatDuration(d.real), d.plannedTaskCount)}
+                  {d.budget !== null && (
+                    <>
+                      {' · '}
+                      <Remaining status={formatRemaining(d.real, d.budget, false)!} />
+                    </>
+                  )}
                 </small>
               </span>
               <span className="w-full">
-                <Bar value={d.real} reference={d.budget} />
+                <Bar value={d.real} reference={d.budget} beyondIsGood />
               </span>
             </button>
             <DurationInput

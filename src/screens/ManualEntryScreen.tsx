@@ -1,10 +1,11 @@
 import { useState } from 'react'
+import { DurationField } from '../components/DurationInput'
 import { CloseIcon } from '../components/icons'
 import { Screen } from '../components/Screen'
 import { useToast } from '../components/Toast'
 import { ui } from '../components/ui'
 import { addDays, formatDayLabel, today } from '../data/dates'
-import { formatDuration, parseDuration } from '../data/durations'
+import { durationFromDigits, formatDuration } from '../data/durations'
 import { useActiveTasksGrouped, useManualEntries } from '../data/hooks'
 import { addManualEntry, deleteManualEntry } from '../data/sessions'
 import { labels } from '../labels'
@@ -24,7 +25,7 @@ export function ManualEntryScreen() {
 
   const add = async () => {
     if (!taskId) return toast(labels.manual.errChooseTask)
-    const sec = parseDuration(duration)
+    const sec = durationFromDigits(duration)
     if (sec === null || sec <= 0) return toast(labels.manual.errDuration)
     await addManualEntry(taskId, day, sec)
     setTaskId('')
@@ -76,14 +77,13 @@ export function ManualEntryScreen() {
       <label htmlFor="manual-duration" className={ui.label}>
         {labels.manual.duration}
       </label>
-      <input
+      <DurationField
         id="manual-duration"
-        inputMode="numeric"
-        className={ui.input}
-        placeholder={labels.manual.durationPlaceholder}
-        value={duration}
-        onChange={(e) => setDuration(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && add()}
+        className={`${ui.input} tabular-nums`}
+        label={labels.manual.duration}
+        digits={duration}
+        onChange={setDuration}
+        onDone={add}
       />
 
       <button type="button" className={`${ui.primary} mt-4`} onClick={add}>

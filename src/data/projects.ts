@@ -1,7 +1,7 @@
 import { monotonicNow } from './clock'
 import { db } from './db'
 import { ValidationError } from './errors'
-import type { Day, Project, Section, Task } from './types'
+import type { Day, DurationSec, Project, Section, SectionKind, Task, Timestamp } from './types'
 
 // ---------- Couleurs de projet ----------
 
@@ -10,6 +10,15 @@ export type ProjectColor = (typeof PROJECT_COLORS)[number]
 
 const byCreation = (a: { createdAt: number; id: string }, b: { createdAt: number; id: string }) =>
   a.createdAt - b.createdAt || a.id.localeCompare(b.id)
+
+/**
+ * Ordre des tâches (lot 18) : rang choisi dans l'écran d'édition, puis celles sans rang
+ * (créées ailleurs ou avant le lot 18) par date de création.
+ */
+export const byTaskOrder = (
+  a: { order?: number; createdAt: number; id: string },
+  b: { order?: number; createdAt: number; id: string },
+) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER) || byCreation(a, b)
 
 /**
  * Couleur de chaque projet selon son rang de création parmi TOUS les projets
@@ -22,6 +31,63 @@ export function projectColorMap(allProjects: readonly Project[]): Map<string, Pr
 
 export async function getProjectColors(): Promise<Map<string, ProjectColor>> {
   return projectColorMap(await db.projects.toArray())
+}
+
+// ---------- Archivage d'un projet ou d'une section (lot 13) ----------
+
+/** Projet ou section archivé (champ absent dans les données d'avant le lot 13 = non). */
+export const isArchived = (item: { archivedAt?: Timestamp | null }) => item.archivedAt != null
+
+/** Tâche proposée dans les listes : active, dans une section et un projet non archivés. */
+export const isTaskAvailable = (ctx: { task: Task; section: Section; project: Project }) =>
+  ctx.task.status === 'active' && !isArchived(ctx.section) && !isArchived(ctx.project)
+
+export async function archiveProject(id: string): Promise<void> {
+  await getLiveProject(id)
+  await db.projects.update(id, { archivedAt: Date.now() })
+}
+
+export async function reactivateProject(id: string): Promise<void> {
+  await getLiveProject(id)
+  await db.projects.update(id, { archivedAt: null })
+}
+
+export async function archiveSection(id: string): Promise<void> {
+  if (!(await db.sections.get(id))) throw new ValidationError('notFound')
+  await db.sections.update(id, { archivedAt: Date.now() })
+}
+
+export async function reactivateSection(id: string): Promise<void> {
+  if (!(await db.sections.get(id))) throw new ValidationError('notFound')
+  await db.sections.update(id, { archivedAt: null })
+}
+
+// ---------- Piano ou table (lot 16) ----------
+
+/** Type d'une section ; absent (données d'avant le lot 16) = piano. */
+export const sectionKind = (s: { kind?: SectionKind }): SectionKind => s.kind ?? 'piano'
+
+/**
+ * Temps « table » parmi des entrées de temps réel (tâches des sections de type table).
+ * `null` s'il n'y en a pas.
+ */
+export async function tableRealSec(
+  entries: readonly { taskId: string; durationSec: DurationSec }[],
+): Promise<DurationSec | null> {
+  if (entries.length === 0) return null
+  const tasks = (await db.tasks.bulkGet([...new Set(entries.map((e) => e.taskId))])).filter(
+    (t): t is Task => !!t,
+  )
+  const sections = new Map(
+    (await db.sections.bulkGet([...new Set(tasks.map((t) => t.sectionId))]))
+      .filter((s): s is Section => !!s)
+      .map((s) => [s.id, s]),
+  )
+  const onTable = new Set(
+    tasks.filter((t) => sectionKind(sections.get(t.sectionId) ?? {}) === 'table').map((t) => t.id),
+  )
+  const table = entries.filter((e) => onTable.has(e.taskId))
+  return table.length > 0 ? table.reduce((sum, e) => sum + e.durationSec, 0) : null
 }
 
 // ---------- Validation ----------
@@ -96,18 +162,29 @@ export interface ProjectSummary {
   project: Project
   color: ProjectColor
   activeTaskCount: number
+  /** Lot 13 : projet archivé (listé à part, en bas de l'onglet Projets). */
+  archived: boolean
 }
 
-/** Projets non supprimés, par date de création, avec couleur et nombre de tâches actives. */
+/**
+ * Projets non supprimés (archivés compris), par date de création, avec couleur et nombre
+ * de tâches actives (hors sections archivées).
+ */
 export async function listProjects(): Promise<ProjectSummary[]> {
   const all = await db.projects.toArray()
   const colors = projectColorMap(all)
   const live = all.filter((p) => p.deletedAt === null).sort(byCreation)
-  const activeTasks = await db.tasks.where('status').equals('active').toArray()
+  const archivedSections = new Set(
+    (await db.sections.toArray()).filter(isArchived).map((s) => s.id),
+  )
+  const activeTasks = (await db.tasks.where('status').equals('active').toArray()).filter(
+    (t) => !archivedSections.has(t.sectionId),
+  )
   return live.map((project) => ({
     project,
     color: colors.get(project.id)!,
     activeTaskCount: activeTasks.filter((t) => t.projectId === project.id).length,
+    archived: isArchived(project),
   }))
 }
 
@@ -211,7 +288,7 @@ const sortSections = (sections: Section[]) =>
 /** Sections d'un projet dans l'ordre, avec leurs tâches actives et archivées (par création). */
 export async function listSectionsWithTasks(projectId: string): Promise<SectionWithTasks[]> {
   const sections = sortSections(await db.sections.where('projectId').equals(projectId).toArray())
-  const tasks = (await db.tasks.where('projectId').equals(projectId).toArray()).sort(byCreation)
+  const tasks = (await db.tasks.where('projectId').equals(projectId).toArray()).sort(byTaskOrder)
   return sections.map((section) => {
     const own = tasks.filter((t) => t.sectionId === section.id)
     return {
@@ -229,13 +306,14 @@ export interface ActiveTasksGroup {
 }
 
 /**
- * Tâches actives des projets non supprimés, groupées projet → section.
+ * Tâches actives des projets non supprimés ni archivés, groupées projet → section
+ * (sections archivées exclues, lot 13).
  * Toutes les sections sont présentes (même sans tâche) pour pouvoir en ajouter.
  */
 export async function listActiveTasksGrouped(): Promise<ActiveTasksGroup[]> {
-  const projects = await listProjects()
-  const sections = await db.sections.toArray()
-  const tasks = (await db.tasks.where('status').equals('active').toArray()).sort(byCreation)
+  const projects = (await listProjects()).filter((p) => !p.archived)
+  const sections = (await db.sections.toArray()).filter((s) => !isArchived(s))
+  const tasks = (await db.tasks.where('status').equals('active').toArray()).sort(byTaskOrder)
   return projects.map(({ project, color }) => ({
     project,
     color,

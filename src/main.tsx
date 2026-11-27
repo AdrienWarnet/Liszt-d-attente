@@ -8,10 +8,17 @@ import '@fontsource/instrument-serif/latin-400.css'
 import './index.css'
 import App from './App.tsx'
 import { requestPersistentStorage } from './pwa/persistStorage'
+import { registerOpening } from './data/dayWordStore'
 import { applyTheme, getThemeChoice } from './theme'
 
 void requestPersistentStorage()
 applyTheme(getThemeChoice())
+
+// Lot 15 : chaque lancement ou retour au premier plan est une ouverture (« Mot du jour »).
+registerOpening()
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') registerOpening()
+})
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -208,6 +208,40 @@ export async function correctSessionTaskDuration(
   })
 }
 
+/**
+ * Lot 17 : corrige le chrono d'une tâche pendant la session en cours (oubli de le lancer
+ * ou de l'arrêter). Le temps reste calculé depuis les horodatages : les segments de la
+ * tâche dans la session sont remplacés par un seul segment de la durée voulue, qui se
+ * termine maintenant. Si le chrono tournait, il continue à partir de cette durée.
+ */
+export async function setRunningTaskDuration(
+  sessionId: string,
+  taskId: string,
+  durationSec: DurationSec,
+  now: Timestamp = Date.now(),
+): Promise<void> {
+  if (!Number.isInteger(durationSec) || durationSec < 0) {
+    throw new ValidationError('durationInvalid')
+  }
+  await db.transaction('rw', db.sessions, db.sessionTasks, db.timeSegments, async () => {
+    await getOpenSession(sessionId)
+    if (!(await db.sessionTasks.get([sessionId, taskId]))) throw new ValidationError('notFound')
+    const running = await getRunningSegment()
+    const wasRunning = running?.sessionId === sessionId && running.taskId === taskId
+    await db.timeSegments.where('[sessionId+taskId]').equals([sessionId, taskId]).delete()
+    if (wasRunning || durationSec > 0) {
+      await db.timeSegments.add({
+        id: crypto.randomUUID(),
+        sessionId,
+        taskId,
+        startedAt: now - durationSec * 1000,
+        endedAt: wasRunning ? null : now,
+      })
+    }
+    await db.sessionTasks.update([sessionId, taskId], { correctedDurationSec: null })
+  })
+}
+
 // ---------- Ajouts manuels ----------
 
 function checkManualDuration(durationSec: DurationSec) {
@@ -451,6 +485,20 @@ export async function listSessions(
     .filter((s) => (!range.from || s.day >= range.from) && (!range.to || s.day <= range.to))
     .sort((a, b) => b.startedAt - a.startedAt)
   return Promise.all(sessions.map((s) => summarize(s, now)))
+}
+
+/**
+ * Sessions d'un jour (lot 12), dans l'ordre de la journée. Chaque session ne garde que les
+ * tâches qui ont du temps. Une session est rattachée à son jour de démarrage.
+ */
+export async function listDaySessions(
+  day: Day,
+  now: Timestamp = Date.now(),
+): Promise<SessionSummary[]> {
+  const sessions = await listSessions({ from: day, to: day }, now)
+  return sessions
+    .reverse()
+    .map((summary) => ({ ...summary, tasks: summary.tasks.filter((t) => t.hasTime) }))
 }
 
 export type HistoryItem =

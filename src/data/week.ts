@@ -1,7 +1,13 @@
 import { toDay, weekDays } from './dates'
 import { db } from './db'
 import { formatDuration, sumNullable } from './durations'
-import { listProjects, type ProjectColor } from './projects'
+import {
+  byTaskOrder,
+  isTaskAvailable,
+  listProjects,
+  tableRealSec,
+  type ProjectColor,
+} from './projects'
 import {
   groupByProject,
   listRealEntries,
@@ -48,14 +54,18 @@ export interface BarFill {
   percent: number
   /** Valeur au-dessus de la référence (remplissage `ink`, constat neutre). */
   over: boolean
+  /** Part de la barre jusqu'à la référence, 0 à 100 (= `percent` sans dépassement). */
+  withinPercent: number
 }
 
 /** Barre « valeur / référence » du proto. */
 export function barFill(value: DurationSec | null, ref: DurationSec | null): BarFill {
-  if (value === null && ref === null) return { percent: 0, over: false }
+  if (value === null && ref === null) return { percent: 0, over: false, withinPercent: 0 }
   const v = value ?? 0
   const scale = ref || Math.max(v, ref ?? 0) || 1
-  return { percent: Math.min(100, (v / scale) * 100), over: ref !== null && v > ref }
+  const percent = Math.min(100, (v / scale) * 100)
+  const over = ref !== null && v > ref
+  return { percent, over, withinPercent: over ? ((ref ?? 0) / v) * 100 : percent }
 }
 
 // ---------- Budget ----------
@@ -127,13 +137,13 @@ export async function getDayPlan(day: Day): Promise<ProjectGroup<PlannedTask>[]>
     .filter((p) => contexts.has(p.taskId))
     .map((p) => {
       const ctx = contexts.get(p.taskId)!
-      return { ...ctx, durationSec: p.durationSec, archived: ctx.task.status === 'archived' }
+      return { ...ctx, durationSec: p.durationSec, archived: !isTaskAvailable(ctx) }
     })
     .sort(
       (a, b) =>
         a.project.createdAt - b.project.createdAt ||
         a.section.order - b.section.order ||
-        a.task.createdAt - b.task.createdAt,
+        byTaskOrder(a.task, b.task),
     )
   return groupByProject(items)
 }
@@ -171,7 +181,7 @@ export interface WeekProjectRow {
 }
 
 export interface WeekOverview {
-  week: { budget: DurationSec | null; real: DurationSec | null }
+  week: { budget: DurationSec | null; real: DurationSec | null; realTable: DurationSec | null }
   days: WeekDayRow[]
   projects: WeekProjectRow[]
   plannedTotal: DurationSec | null
@@ -199,16 +209,22 @@ export async function getWeekOverview(weekStart: WeekStart, now: Timestamp): Pro
   })
 
   const projectPlans = await db.projectWeekPlans.where('weekStart').equals(weekStart).toArray()
-  const projects = (await listProjects()).map(({ project, color }) => ({
-    project,
-    color,
-    planned: projectPlans.find((p) => p.projectId === project.id)?.durationSec ?? null,
-    real: real.byProject.get(project.id) ?? null,
-  }))
+  const projects: WeekProjectRow[] = []
+  for (const { project, color, archived } of await listProjects()) {
+    const planned = projectPlans.find((p) => p.projectId === project.id)?.durationSec ?? null
+    const realSec = real.byProject.get(project.id) ?? null
+    // Lot 14 : un projet archivé n'apparaît que s'il a du prévu ou du réel cette semaine.
+    if (archived && planned === null && realSec === null) continue
+    projects.push({ project, color, planned, real: realSec })
+  }
   const plannedTotal = sumNullable(projects.map((p) => p.planned))
 
   return {
-    week: { budget: budget.total, real: sumNullable(dayRows.map((d) => d.real)) },
+    week: {
+      budget: budget.total,
+      real: sumNullable(dayRows.map((d) => d.real)),
+      realTable: await tableRealSec(await listRealEntries(days, now)),
+    },
     days: dayRows,
     projects,
     plannedTotal,
@@ -256,7 +272,7 @@ export interface DayTasks {
 const byPosition = (a: DayTask, b: DayTask) =>
   a.project.createdAt - b.project.createdAt ||
   a.section.order - b.section.order ||
-  a.task.createdAt - b.task.createdAt
+  byTaskOrder(a.task, b.task)
 
 export async function getDayTasks(day: Day, now: Timestamp): Promise<DayTasks> {
   const plans = await db.taskDayPlans.where('day').equals(day).toArray()
@@ -274,7 +290,7 @@ export async function getDayTasks(day: Day, now: Timestamp): Promise<DayTasks> {
       ...ctx,
       plannedSec,
       realSec: realByTask.get(taskId) ?? null,
-      archived: ctx.task.status === 'archived',
+      archived: !isTaskAvailable(ctx),
     }
   }
   const planned = plans
@@ -288,21 +304,39 @@ export async function getDayTasks(day: Day, now: Timestamp): Promise<DayTasks> {
   return { planned: groupByProject(planned), unplanned: groupByProject(unplanned) }
 }
 
+// ---------- Avancement d'une tâche prévue (accueil, lot 13) ----------
+
+/** Tâche prévue avec une durée, et au moins autant de temps fait que prévu. */
+export function isPlannedTaskDone(
+  plannedSec: DurationSec | null,
+  realSec: DurationSec | null,
+): boolean {
+  return plannedSec !== null && realSec !== null && realSec >= plannedSec
+}
+
 // ---------- Reste sur le budget (lot 9) ----------
 
+export interface RemainingStatus {
+  text: string
+  /** Réel au-delà du budget : une bonne nouvelle pour Adele, affichée en vert (lot 11). */
+  beyond: boolean
+}
+
 /**
- * Ce qui reste du budget après le réel : « Reste 0:40 » ; au-delà, constat neutre
- * « 0:20 au-dessus du budget » ; à moins d'une minute, « pile dans le budget ».
+ * Ce qui reste du budget après le réel : « Reste 0:40 » ; à moins d'une minute,
+ * « pile dans le budget » ; au-delà, « +0:20 sur le budget » (lot 11, jamais en rouge).
  * `null` si le budget n'est pas saisi.
  */
 export function formatRemaining(
   real: DurationSec | null,
   budget: DurationSec | null,
   capitalized = true,
-): string | null {
+): RemainingStatus | null {
   if (budget === null) return null
   const rest = budget - (real ?? 0)
-  if (Math.abs(rest) < GAP_THRESHOLD_SEC) return labels.gap.budget.even
-  if (rest > 0) return labels.gap.remaining(formatDuration(rest), capitalized)
-  return `${formatDuration(-rest)} ${labels.gap.budget.above}`
+  if (Math.abs(rest) < GAP_THRESHOLD_SEC) return { text: labels.gap.budget.even, beyond: false }
+  if (rest > 0) {
+    return { text: labels.gap.remaining(formatDuration(rest), capitalized), beyond: false }
+  }
+  return { text: labels.gap.beyondBudget(formatDuration(-rest)), beyond: true }
 }

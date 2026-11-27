@@ -14,9 +14,11 @@ import {
   getRunningSegment,
   getSessionTaskDuration,
   getSessionView,
+  listDaySessions,
   listHistory,
   listSessions,
   pauseTask,
+  setRunningTaskDuration,
   setSessionTasks,
   startSession,
   startTask,
@@ -357,5 +359,88 @@ describe('lot 6 : ajout seul, retrait sans temps, prévu par tâche', () => {
     ])
     expect(plannedRemaining(lines[0])).toBe(15 * 60)
     expect(plannedRemaining(lines[1])).toBeNull()
+  })
+})
+
+describe('lot 12 : sessions du jour', () => {
+  it('aucune session → liste vide', async () => {
+    expect(await listDaySessions('2026-11-09')).toEqual([])
+  })
+
+  it('dans l’ordre de la journée, seulement ce jour, tâches sans temps écartées', async () => {
+    const { a, b, c } = await setup()
+    at(paris(8, 20))
+    const veille = await startSession()
+    await setSessionTasks(veille.id, [a.id])
+    await startTask(veille.id, a.id)
+    at(paris(8, 20, 30))
+    await endSession(veille.id)
+
+    at(paris(9, 9))
+    const matin = await startSession()
+    await setSessionTasks(matin.id, [a.id, b.id])
+    await startTask(matin.id, a.id)
+    at(paris(9, 9, 40))
+    await endSession(matin.id) // b jamais lancée
+
+    at(paris(9, 18))
+    const soir = await startSession()
+    await setSessionTasks(soir.id, [c.id])
+    await startTask(soir.id, c.id)
+    const now = paris(9, 18, 15)
+
+    const list = await listDaySessions('2026-11-09', now)
+    expect(list.map((s) => s.session.id)).toEqual([matin.id, soir.id])
+    expect(list[0].tasks.map((t) => t.task.label)).toEqual(['m. 23-30'])
+    expect(list[0].totalSec).toBe(40 * 60)
+    expect(list[1]).toMatchObject({ session: { endedAt: null }, totalSec: 15 * 60 })
+  })
+})
+
+describe('lot 17 : corriger un chrono pendant la session', () => {
+  it('oubli de lancer : la tâche prend la durée saisie, le chrono reste arrêté', async () => {
+    const { a } = await setup()
+    const s = await startSession()
+    await setSessionTasks(s.id, [a.id])
+    await setRunningTaskDuration(s.id, a.id, 15 * 60)
+    expect(await getSessionTaskDuration(s.id, a.id)).toBe(15 * 60)
+    expect(await getRunningSegment()).toBeNull()
+    at(paris(9, 18, 30))
+    expect(await getSessionTaskDuration(s.id, a.id)).toBe(15 * 60)
+  })
+
+  it('oubli d’arrêter : le chrono repart de la durée saisie et continue', async () => {
+    const { a } = await setup()
+    const s = await startSession()
+    await startTask(s.id, a.id)
+    at(paris(9, 19, 30)) // 1:30 au chrono, elle n'a joué que 0:40
+    await setRunningTaskDuration(s.id, a.id, 40 * 60)
+    expect(await getSessionTaskDuration(s.id, a.id)).toBe(40 * 60)
+    at(paris(9, 19, 35))
+    expect(await getSessionTaskDuration(s.id, a.id)).toBe(45 * 60)
+    expect(await db.timeSegments.filter((x) => x.endedAt === null).count()).toBe(1)
+  })
+
+  it('0 : la tâche revient à 0:00 ; une ancienne correction est remplacée', async () => {
+    const { a } = await setup()
+    const s = await startSession()
+    await startTask(s.id, a.id)
+    at(paris(9, 18, 20))
+    await pauseTask()
+    await db.sessionTasks.update([s.id, a.id], { correctedDurationSec: 3600 })
+    await setRunningTaskDuration(s.id, a.id, 0)
+    expect(await getSessionTaskDuration(s.id, a.id)).toBe(0)
+    expect((await db.sessionTasks.get([s.id, a.id]))?.correctedDurationSec).toBeNull()
+  })
+
+  it('refus : durée invalide, session terminée, tâche hors session', async () => {
+    const { a, b } = await setup()
+    const s = await startSession()
+    await setSessionTasks(s.id, [a.id])
+    await expectCode(setRunningTaskDuration(s.id, a.id, -60), 'durationInvalid')
+    await expectCode(setRunningTaskDuration(s.id, a.id, 1.5), 'durationInvalid')
+    await expectCode(setRunningTaskDuration(s.id, b.id, 60), 'notFound')
+    await endSession(s.id)
+    await expectCode(setRunningTaskDuration(s.id, a.id, 60), 'sessionEnded')
   })
 })

@@ -146,3 +146,78 @@ describe('Modifier un projet (lot 5)', () => {
     expect((await structure(p.id))[0][1]).toEqual(['m. 23-30', 'm. 45-52'])
   })
 })
+
+describe('Archiver une section dans l’éditeur (lot 14)', () => {
+  it('« Archiver » puis Enregistrer : la section est archivée avec ses tâches, « Rétablir » annule', async () => {
+    const p = await createProject({ name: 'Ballade' })
+    const s1 = await createSection(p.id, 'Page 1')
+    await createTask(s1.id, 'Lignes 3 et 4')
+    const coda = await createSection(p.id, 'Coda')
+    await createTask(coda.id, 'Arpèges')
+    renderApp(`/projets/${p.id}/modifier`)
+    await userEvent.click(
+      await screen.findByRole('button', { name: labels.editor.archiveSectionLabel('Page 1') }),
+    )
+    expect(screen.getByText(labels.editor.sectionArchived('Page 1'))).toBeInTheDocument()
+    await userEvent.click(
+      screen.getByRole('button', { name: labels.editor.restoreLabel('Page 1') }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: labels.editor.archiveSectionLabel('Coda') }),
+    )
+    await userEvent.click(save())
+    await vi.waitFor(async () =>
+      expect((await db.sections.get(coda.id))?.archivedAt).toBeTypeOf('number'),
+    )
+    expect((await db.sections.get(s1.id))?.archivedAt ?? null).toBeNull()
+    expect(await db.tasks.where('sectionId').equals(coda.id).count()).toBe(1)
+  })
+})
+
+describe('Piano ou table dans l’éditeur (lot 16)', () => {
+  it('« Table » sur une section puis Enregistrer : la section passe sur table', async () => {
+    const p = await createProject({ name: 'Ballade' })
+    const s = await createSection(p.id, 'Analyse')
+    await createTask(s.id, 'Harmonies')
+    renderApp(`/projets/${p.id}/modifier`)
+    const group = await screen.findByRole('group', { name: labels.kind.chooseLabel('Analyse') })
+    expect(within(group).getByRole('button', { name: labels.kind.piano })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await userEvent.click(within(group).getByRole('button', { name: labels.kind.table }))
+    await userEvent.click(save())
+    await vi.waitFor(async () => expect((await db.sections.get(s.id))?.kind).toBe('table'))
+  })
+})
+
+describe('Réorganiser (lot 18)', () => {
+  it('↑ ↓ sur sections et tâches, changer de section, puis Enregistrer', async () => {
+    const p = await createProject({ name: 'Ballade' })
+    const page1 = await createSection(p.id, 'Page 1')
+    const coda = await createSection(p.id, 'Coda')
+    await createTask(page1.id, 'A')
+    await createTask(page1.id, 'B')
+    await createTask(coda.id, 'D')
+    renderApp(`/projets/${p.id}/modifier`)
+    await userEvent.click(await screen.findByRole('button', { name: labels.editor.reorder }))
+    expect(screen.getByText(labels.editor.reorderHint)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: labels.editor.moveUp('Page 1') })).toBeDisabled()
+
+    await userEvent.click(screen.getByRole('button', { name: labels.editor.moveDown('Page 1') }))
+    await userEvent.click(screen.getByRole('button', { name: labels.editor.moveUp('B') }))
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: labels.editor.moveToSection('A') }),
+      'Coda',
+    )
+    await userEvent.click(screen.getByRole('button', { name: labels.editor.reorderDone }))
+    expect(screen.getByLabelText(labels.editor.taskLabel('Coda', 2))).toHaveValue('A')
+    await userEvent.click(save())
+    await vi.waitFor(async () =>
+      expect(await structure(p.id)).toEqual([
+        ['Coda', ['D', 'A'], []],
+        ['Page 1', ['B'], []],
+      ]),
+    )
+  })
+})
