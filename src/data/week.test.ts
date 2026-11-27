@@ -257,3 +257,14 @@ describe('reste sur le budget (lots 9 et 11)', () => {
     expect(formatRemaining(1.5 * H, 1.5 * H)?.beyond).toBe(false)
   })
 })
+
+describe('tâche prévue terminée (accueil, lot 13)', () => {
+  it('terminée si fait ≥ prévu ; jamais sans durée prévue ni sans temps fait', async () => {
+    const { isPlannedTaskDone } = await import('./week')
+    expect(isPlannedTaskDone(1800, 1800)).toBe(true)
+    expect(isPlannedTaskDone(1800, 2700)).toBe(true)
+    expect(isPlannedTaskDone(3600, 1800)).toBe(false)
+    expect(isPlannedTaskDone(null, 1800)).toBe(false)
+    expect(isPlannedTaskDone(1800, null)).toBe(false)
+  })
+})

@@ -292,6 +292,16 @@ export async function getDayTasks(day: Day, now: Timestamp): Promise<DayTasks> {
   return { planned: groupByProject(planned), unplanned: groupByProject(unplanned) }
 }
 
+// ---------- Avancement d'une tâche prévue (accueil, lot 13) ----------
+
+/** Tâche prévue avec une durée, et au moins autant de temps fait que prévu. */
+export function isPlannedTaskDone(
+  plannedSec: DurationSec | null,
+  realSec: DurationSec | null,
+): boolean {
+  return plannedSec !== null && realSec !== null && realSec >= plannedSec
+}
+
 // ---------- Reste sur le budget (lot 9) ----------
 
 export interface RemainingStatus {

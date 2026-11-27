@@ -46,7 +46,7 @@ describe('Démarrer une session (4.2)', () => {
     expect(await screen.findByText('lun. 9 nov.')).toBeInTheDocument()
     expect(await screen.findByText('m. 45-52')).toBeInTheDocument()
     expect(screen.getAllByText('Ballade')).toHaveLength(1)
-    expect(screen.getByText('1:00')).toBeInTheDocument()
+    expect(screen.getAllByTestId('planned-today')[0]).toHaveTextContent('m. 23-30Passages— / 1:00')
 
     await userEvent.click(screen.getByRole('button', { name: new RegExp(labels.session.start) }))
     await screen.findByRole('dialog', { name: labels.session.addTasksTitle })
@@ -235,5 +235,69 @@ describe('Session : ajout seul, retrait à 0:00:00, prévu par tâche (lot 6)', 
         ),
       { timeout: 3000 },
     )
+  })
+})
+
+describe('Accueil : fait aujourd’hui et avancement du prévu (lot 13)', () => {
+  async function addSession(id: string, taskId: string, minutes: number) {
+    const start = Date.UTC(2026, 10, 9, 8, 0)
+    await db.sessions.add({
+      id,
+      startedAt: start,
+      endedAt: start + minutes * 60_000,
+      day: '2026-11-09',
+    })
+    await db.sessionTasks.add({ sessionId: id, taskId, order: 0, correctedDurationSec: null })
+    await db.timeSegments.add({
+      id: `${id}-seg`,
+      sessionId: id,
+      taskId,
+      startedAt: start,
+      endedAt: start + minutes * 60_000,
+    })
+  }
+
+  it('bouton : « Fait aujourd’hui 1:00 / 1:30 » ; tâche finie ✓ temps fait ; moitié « 0:30 / 1:00 »', async () => {
+    const { a, b, c } = await setup()
+    await db.dailyBudgets.put({ day: '2026-11-09', durationSec: 5400 })
+    await db.taskDayPlans.bulkPut([
+      { taskId: a.id, day: '2026-11-09', durationSec: 1800 },
+      { taskId: b.id, day: '2026-11-09', durationSec: 3600 },
+      { taskId: c.id, day: '2026-11-09', durationSec: 1200 },
+    ])
+    await addSession('s1', a.id, 30)
+    await addSession('s2', b.id, 30)
+    renderApp('/')
+    const start = await screen.findByRole('button', { name: labels.session.start })
+    await vi.waitFor(() =>
+      expect(start).toHaveAccessibleDescription('Fait aujourd’hui 1:00 sur 1:30 de budget'),
+    )
+    const [done, half, none] = screen.getAllByTestId('planned-today')
+    expect(done).toHaveTextContent('terminée, 0:30 faites sur 0:30 prévues')
+    expect(within(done).getByText('m. 23-30')).toHaveClass('text-muted')
+    expect(done.querySelector('.text-felt')).toHaveTextContent('0:30')
+    expect(half).toHaveTextContent('0:30 / 1:00')
+    expect(none).toHaveTextContent('— / 0:20')
+    expect(document.body).not.toHaveTextContent(/reste/)
+  })
+
+  it('sans budget : le réel seul, sans barre ; tâche sans durée : temps fait seul', async () => {
+    const { a } = await setup()
+    await db.taskDayPlans.put({ taskId: a.id, day: '2026-11-09', durationSec: null })
+    await addSession('s1', a.id, 25)
+    renderApp('/')
+    const start = await screen.findByRole('button', { name: labels.session.start })
+    await vi.waitFor(() => expect(start).toHaveAccessibleDescription('Fait aujourd’hui 0:25'))
+    expect(start.querySelector('[aria-hidden="true"].h-2, .h-2')).toBeNull()
+    const [row] = screen.getAllByTestId('planned-today')
+    expect(row).toHaveTextContent('m. 23-30Passages0:250:25 faites')
+    expect(row).not.toHaveTextContent('/')
+  })
+
+  it('rien de prévu : message et lien « Prévoir ma journée » vers la vue du jour', async () => {
+    await setup()
+    const router = renderApp('/')
+    await userEvent.click(await screen.findByRole('link', { name: labels.session.planMyDay }))
+    expect(router.state.location.pathname).toBe('/semaine/jour/2026-11-09')
   })
 })
