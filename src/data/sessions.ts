@@ -453,6 +453,20 @@ export async function listSessions(
   return Promise.all(sessions.map((s) => summarize(s, now)))
 }
 
+/**
+ * Sessions d'un jour (lot 12), dans l'ordre de la journée. Chaque session ne garde que les
+ * tâches qui ont du temps. Une session est rattachée à son jour de démarrage.
+ */
+export async function listDaySessions(
+  day: Day,
+  now: Timestamp = Date.now(),
+): Promise<SessionSummary[]> {
+  const sessions = await listSessions({ from: day, to: day }, now)
+  return sessions
+    .reverse()
+    .map((summary) => ({ ...summary, tasks: summary.tasks.filter((t) => t.hasTime) }))
+}
+
 export type HistoryItem =
   | { kind: 'session'; day: Day; summary: SessionSummary }
   | { kind: 'manual'; day: Day; entry: ManualEntry; context: TaskContext }

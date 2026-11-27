@@ -14,6 +14,7 @@ import {
   getRunningSegment,
   getSessionTaskDuration,
   getSessionView,
+  listDaySessions,
   listHistory,
   listSessions,
   pauseTask,
@@ -357,5 +358,40 @@ describe('lot 6 : ajout seul, retrait sans temps, prévu par tâche', () => {
     ])
     expect(plannedRemaining(lines[0])).toBe(15 * 60)
     expect(plannedRemaining(lines[1])).toBeNull()
+  })
+})
+
+describe('lot 12 : sessions du jour', () => {
+  it('aucune session → liste vide', async () => {
+    expect(await listDaySessions('2026-11-09')).toEqual([])
+  })
+
+  it('dans l’ordre de la journée, seulement ce jour, tâches sans temps écartées', async () => {
+    const { a, b, c } = await setup()
+    at(paris(8, 20))
+    const veille = await startSession()
+    await setSessionTasks(veille.id, [a.id])
+    await startTask(veille.id, a.id)
+    at(paris(8, 20, 30))
+    await endSession(veille.id)
+
+    at(paris(9, 9))
+    const matin = await startSession()
+    await setSessionTasks(matin.id, [a.id, b.id])
+    await startTask(matin.id, a.id)
+    at(paris(9, 9, 40))
+    await endSession(matin.id) // b jamais lancée
+
+    at(paris(9, 18))
+    const soir = await startSession()
+    await setSessionTasks(soir.id, [c.id])
+    await startTask(soir.id, c.id)
+    const now = paris(9, 18, 15)
+
+    const list = await listDaySessions('2026-11-09', now)
+    expect(list.map((s) => s.session.id)).toEqual([matin.id, soir.id])
+    expect(list[0].tasks.map((t) => t.task.label)).toEqual(['m. 23-30'])
+    expect(list[0].totalSec).toBe(40 * 60)
+    expect(list[1]).toMatchObject({ session: { endedAt: null }, totalSec: 15 * 60 })
   })
 })

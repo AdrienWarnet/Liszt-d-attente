@@ -32,6 +32,7 @@ import {
   type WeekDayRow,
 } from '../data/week'
 import { labels } from '../labels'
+import { DaySessions } from './day/DaySessions'
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
@@ -243,6 +244,8 @@ export function DayScreen() {
           ))}
         </section>
       )}
+
+      <DaySessions day={day} now={now} />
 
       {planning && <PlanSheet day={day} planned={plannedIds} onClose={() => setPlanning(false)} />}
     </Screen>

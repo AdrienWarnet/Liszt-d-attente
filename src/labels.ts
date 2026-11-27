@@ -179,6 +179,9 @@ export const labels = {
     unplannedHint: 'Travaillées ce jour sans être prévues.',
     addToPlan: 'Ajouter au prévu',
     addToPlanLabel: (task: string) => `Ajouter ${task} au prévu`,
+    sessions: 'Sessions du jour',
+    noSessions: 'Aucune session ce jour.',
+    sessionTime: (from: string, to: string) => `${from} – ${to}`,
   },
 
   session: {
