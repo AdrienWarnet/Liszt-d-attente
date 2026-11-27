@@ -60,12 +60,18 @@ describe('formatGap, isPlannedOverBudget, barFill', () => {
   })
 
   it('barre : vide sans données, pleine et « au-dessus » si la valeur dépasse', () => {
-    expect(barFill(null, null)).toEqual({ percent: 0, over: false })
-    expect(barFill(1800, 3600)).toEqual({ percent: 50, over: false })
-    expect(barFill(5400, 3600)).toEqual({ percent: 100, over: true })
-    expect(barFill(600, null)).toEqual({ percent: 100, over: false })
-    expect(barFill(null, 3600)).toEqual({ percent: 0, over: false })
-    expect(barFill(600, 0)).toEqual({ percent: 100, over: true })
+    expect(barFill(null, null)).toEqual({ percent: 0, over: false, withinPercent: 0 })
+    expect(barFill(1800, 3600)).toEqual({ percent: 50, over: false, withinPercent: 50 })
+    expect(barFill(600, null)).toEqual({ percent: 100, over: false, withinPercent: 100 })
+    expect(barFill(null, 3600)).toEqual({ percent: 0, over: false, withinPercent: 0 })
+    expect(barFill(600, 0)).toEqual({ percent: 100, over: true, withinPercent: 0 })
+  })
+
+  it('barre au-delà de la référence : part jusqu’à la référence, le reste au-delà (lot 11)', () => {
+    // 1:55 pour 1:30 de budget : 78 % jusqu'au budget, 22 % au-delà.
+    const fill = barFill(115 * 60, 90 * 60)
+    expect(fill).toMatchObject({ percent: 100, over: true })
+    expect(fill.withinPercent).toBeCloseTo(78.26, 1)
   })
 })
 
@@ -233,14 +239,21 @@ describe('vue Jour : fait et imprévues (lot 7)', () => {
   })
 })
 
-describe('reste sur le budget (lot 9)', () => {
-  it('reste, pile, au-dessus ; null sans budget ; aucun réel = tout le budget reste', async () => {
+describe('reste sur le budget (lots 9 et 11)', () => {
+  it('reste, pile, au-delà ; null sans budget ; aucun réel = tout le budget reste', async () => {
     const { formatRemaining } = await import('./week')
-    expect(formatRemaining(1 * H, 1.5 * H)).toBe('Reste 0:30')
-    expect(formatRemaining(1 * H, 1.5 * H, false)).toBe('reste 0:30')
-    expect(formatRemaining(null, 1.5 * H)).toBe('Reste 1:30')
-    expect(formatRemaining(1.5 * H + 30, 1.5 * H)).toBe('pile dans le budget')
-    expect(formatRemaining(2 * H, 1.5 * H)).toBe('0:30 au-dessus du budget')
+    const text = (...args: Parameters<typeof formatRemaining>) => formatRemaining(...args)?.text
+    expect(text(1 * H, 1.5 * H)).toBe('Reste 0:30')
+    expect(text(1 * H, 1.5 * H, false)).toBe('reste 0:30')
+    expect(text(null, 1.5 * H)).toBe('Reste 1:30')
+    expect(text(1.5 * H + 30, 1.5 * H)).toBe('pile dans le budget')
     expect(formatRemaining(1 * H, null)).toBeNull()
+  })
+
+  it('au-delà du budget : « +0:30 sur le budget », marqué comme bonne nouvelle', async () => {
+    const { formatRemaining } = await import('./week')
+    expect(formatRemaining(2 * H, 1.5 * H)).toEqual({ text: '+0:30 sur le budget', beyond: true })
+    expect(formatRemaining(1 * H, 1.5 * H)?.beyond).toBe(false)
+    expect(formatRemaining(1.5 * H, 1.5 * H)?.beyond).toBe(false)
   })
 })

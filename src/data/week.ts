@@ -48,14 +48,18 @@ export interface BarFill {
   percent: number
   /** Valeur au-dessus de la référence (remplissage `ink`, constat neutre). */
   over: boolean
+  /** Part de la barre jusqu'à la référence, 0 à 100 (= `percent` sans dépassement). */
+  withinPercent: number
 }
 
 /** Barre « valeur / référence » du proto. */
 export function barFill(value: DurationSec | null, ref: DurationSec | null): BarFill {
-  if (value === null && ref === null) return { percent: 0, over: false }
+  if (value === null && ref === null) return { percent: 0, over: false, withinPercent: 0 }
   const v = value ?? 0
   const scale = ref || Math.max(v, ref ?? 0) || 1
-  return { percent: Math.min(100, (v / scale) * 100), over: ref !== null && v > ref }
+  const percent = Math.min(100, (v / scale) * 100)
+  const over = ref !== null && v > ref
+  return { percent, over, withinPercent: over ? ((ref ?? 0) / v) * 100 : percent }
 }
 
 // ---------- Budget ----------
@@ -290,19 +294,27 @@ export async function getDayTasks(day: Day, now: Timestamp): Promise<DayTasks> {
 
 // ---------- Reste sur le budget (lot 9) ----------
 
+export interface RemainingStatus {
+  text: string
+  /** Réel au-delà du budget : une bonne nouvelle pour Adele, affichée en vert (lot 11). */
+  beyond: boolean
+}
+
 /**
- * Ce qui reste du budget après le réel : « Reste 0:40 » ; au-delà, constat neutre
- * « 0:20 au-dessus du budget » ; à moins d'une minute, « pile dans le budget ».
+ * Ce qui reste du budget après le réel : « Reste 0:40 » ; à moins d'une minute,
+ * « pile dans le budget » ; au-delà, « +0:20 sur le budget » (lot 11, jamais en rouge).
  * `null` si le budget n'est pas saisi.
  */
 export function formatRemaining(
   real: DurationSec | null,
   budget: DurationSec | null,
   capitalized = true,
-): string | null {
+): RemainingStatus | null {
   if (budget === null) return null
   const rest = budget - (real ?? 0)
-  if (Math.abs(rest) < GAP_THRESHOLD_SEC) return labels.gap.budget.even
-  if (rest > 0) return labels.gap.remaining(formatDuration(rest), capitalized)
-  return `${formatDuration(-rest)} ${labels.gap.budget.above}`
+  if (Math.abs(rest) < GAP_THRESHOLD_SEC) return { text: labels.gap.budget.even, beyond: false }
+  if (rest > 0) {
+    return { text: labels.gap.remaining(formatDuration(rest), capitalized), beyond: false }
+  }
+  return { text: labels.gap.beyondBudget(formatDuration(-rest)), beyond: true }
 }
