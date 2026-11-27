@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DurationField } from '../../components/DurationInput'
 import { CloseIcon, PauseIcon, PlayIcon } from '../../components/icons'
 import { ProjectGroupHeader } from '../../components/ProjectGroupHeader'
 import { Sheet } from '../../components/Sheet'
@@ -6,13 +7,19 @@ import { useToast } from '../../components/Toast'
 import { ui } from '../../components/ui'
 import { useNow } from '../../components/useNow'
 import { formatTimeOfDay } from '../../data/dates'
-import { formatClock, formatDuration } from '../../data/durations'
+import {
+  durationFromDigits,
+  durationToDigits,
+  formatClock,
+  formatDuration,
+} from '../../data/durations'
 import { useSessionView } from '../../data/hooks'
 import {
   endSession,
   pauseTask,
   plannedRemaining,
   removeTaskFromSession,
+  setRunningTaskDuration,
   startTask,
   type SessionTaskLine,
 } from '../../data/sessions'
@@ -35,6 +42,53 @@ interface Props {
   onAddTasks: () => void
 }
 
+/** Lot 17 : feuille « Corriger » d'un chrono pendant la session (saisie micro-ondes). */
+function CorrectSheet({
+  session,
+  line,
+  onClose,
+}: {
+  session: Session
+  line: SessionTaskLine
+  onClose: () => void
+}) {
+  const [digits, setDigits] = useState(() => durationToDigits(line.durationSec))
+  const toast = useToast()
+  const value = durationFromDigits(digits)
+  const save = async () => {
+    if (value === null) return
+    await setRunningTaskDuration(session.id, line.task.id, value)
+    onClose()
+    toast(labels.session.corrected)
+  }
+  return (
+    <Sheet
+      open
+      title={labels.session.correctTitle(line.task.label)}
+      onClose={onClose}
+      confirmLabel={labels.common.save}
+      confirmDisabled={value === null}
+      onConfirm={save}
+    >
+      <p className={`${ui.fact} mb-3 text-[15px]`}>
+        {labels.session.correctHint}
+        {line.running && ` ${labels.session.correctRunningHint}`}
+      </p>
+      <label htmlFor="correct-duration" className={ui.label}>
+        {labels.session.correctDuration}
+      </label>
+      <DurationField
+        id="correct-duration"
+        className={`${ui.input} tabular-nums`}
+        label={labels.session.correctDuration}
+        digits={digits}
+        onChange={setDigits}
+        onDone={save}
+      />
+    </Sheet>
+  )
+}
+
 /**
  * Session en cours (proto `V.session`) : un chrono par tâche, un seul à la fois.
  * Le rafraîchissement chaque seconde ne sert qu'à l'affichage : les durées sont
@@ -44,6 +98,7 @@ export function RunningSession({ session, onAddTasks }: Props) {
   const now = useNow(1000)
   const view = useSessionView(session.id, now)
   const [ending, setEnding] = useState(false)
+  const [correcting, setCorrecting] = useState<string | null>(null)
   const toast = useToast()
   if (!view) return null
 
@@ -93,11 +148,14 @@ export function RunningSession({ session, onAddTasks }: Props) {
                     </div>
                   )}
                 </div>
-                <span
-                  className={`font-semibold tabular-nums ${running ? 'text-felt' : 'text-muted'}`}
+                <button
+                  type="button"
+                  aria-label={labels.session.correctLabel(task.label)}
+                  onClick={() => setCorrecting(task.id)}
+                  className={`min-h-11 rounded-lg px-1 font-semibold tabular-nums underline decoration-line decoration-dotted underline-offset-4 ${running ? 'text-felt' : 'text-muted'}`}
                 >
                   {formatClock(durationSec)}
-                </span>
+                </button>
                 <button
                   type="button"
                   aria-label={
@@ -132,6 +190,13 @@ export function RunningSession({ session, onAddTasks }: Props) {
       <button type="button" className={`${ui.primary} mt-3`} onClick={() => setEnding(true)}>
         {labels.session.end}
       </button>
+
+      {(() => {
+        const line = view.groups.flatMap((g) => g.items).find((l) => l.task.id === correcting)
+        return line ? (
+          <CorrectSheet session={session} line={line} onClose={() => setCorrecting(null)} />
+        ) : null
+      })()}
 
       <Sheet
         open={ending}

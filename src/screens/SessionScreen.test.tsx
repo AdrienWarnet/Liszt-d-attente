@@ -348,3 +348,42 @@ describe('Mot du jour (lot 15)', () => {
     expect(screen.queryByTestId('day-word')).toBeNull()
   })
 })
+
+describe('Corriger un chrono pendant la session (lot 17)', () => {
+  it('toucher le temps ouvre « Corriger » ; 15 puis Enregistrer : 0:15:00, message', async () => {
+    const { startSession, setSessionTasks } = await import('../data/sessions')
+    const { a } = await setup()
+    const s = await startSession()
+    await setSessionTasks(s.id, [a.id])
+    renderApp('/')
+    await userEvent.click(
+      await screen.findByRole('button', { name: labels.session.correctLabel('m. 23-30') }),
+    )
+    const dialog = screen.getByRole('dialog', { name: labels.session.correctTitle('m. 23-30') })
+    expect(dialog).toHaveTextContent(labels.session.correctHint)
+    expect(dialog).not.toHaveTextContent(labels.session.correctRunningHint)
+    const field = within(dialog).getByLabelText(labels.session.correctDuration)
+    await userEvent.clear(field)
+    await userEvent.type(field, '15')
+    await userEvent.click(within(dialog).getByRole('button', { name: labels.common.save }))
+    expect(await screen.findByRole('status')).toHaveTextContent(labels.session.corrected)
+    expect(
+      await screen.findByRole('button', { name: labels.session.correctLabel('m. 23-30') }),
+    ).toHaveTextContent('0:15:00')
+  })
+
+  it('chrono en cours : la feuille prévient qu’il continue ; case vidée : Enregistrer grisé', async () => {
+    const { startSession, startTask } = await import('../data/sessions')
+    const { a } = await setup()
+    const s = await startSession()
+    await startTask(s.id, a.id)
+    renderApp('/')
+    await userEvent.click(
+      await screen.findByRole('button', { name: labels.session.correctLabel('m. 23-30') }),
+    )
+    const dialog = screen.getByRole('dialog', { name: labels.session.correctTitle('m. 23-30') })
+    expect(dialog).toHaveTextContent(labels.session.correctRunningHint)
+    await userEvent.clear(within(dialog).getByLabelText(labels.session.correctDuration))
+    expect(within(dialog).getByRole('button', { name: labels.common.save })).toBeDisabled()
+  })
+})
