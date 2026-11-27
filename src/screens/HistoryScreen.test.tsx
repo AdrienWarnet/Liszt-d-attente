@@ -49,7 +49,7 @@ describe('Historique et correction (4.5)', () => {
     expect(input).toHaveValue('3:10')
     await userEvent.click(input)
     await userEvent.clear(input)
-    await userEvent.type(input, '0:40{Enter}')
+    await userEvent.type(input, '40{Enter}')
     expect(await screen.findByRole('status')).toHaveTextContent(labels.history.correctedToast)
     expect(await within(card).findByText(labels.history.corrected)).toBeInTheDocument()
     await vi.waitFor(() => expect(card.querySelector('summary')).toHaveTextContent('0:40'))
@@ -76,7 +76,7 @@ describe('Historique et correction (4.5)', () => {
     expect(screen.getAllByLabelText(/^Durée de/)).toHaveLength(1)
   })
 
-  it('vider ou saisir une durée illisible ne corrige rien', async () => {
+  it('vider la case ou y taper des lettres ne corrige rien', async () => {
     await endedSession()
     renderApp('/sessions')
     const card = (await screen.findByText(labels.history.when('lun. 9', '18:30'))).closest(
@@ -91,7 +91,7 @@ describe('Historique et correction (4.5)', () => {
     await userEvent.click(input)
     await userEvent.clear(input)
     await userEvent.type(input, 'abc{Enter}')
-    expect(await screen.findByRole('status')).toHaveTextContent(labels.duration.invalid)
+    expect(input).toHaveValue('3:10')
     expect(within(card).queryByText(labels.history.corrected)).toBeNull()
   })
 })

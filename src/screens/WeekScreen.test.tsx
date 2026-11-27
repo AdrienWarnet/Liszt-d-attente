@@ -29,13 +29,13 @@ async function typeBudget(day: string, text: string) {
 }
 
 describe('Onglet Semaine', () => {
-  it('budget : « 1:30 » lundi → total 1:30 ; vidé → « — » ; « 0 » → 0:00', async () => {
+  it('budget : « 130 » lundi → total 1:30 ; vidé → « — » ; « 0 » → 0:00', async () => {
     renderApp('/semaine')
     expect(await screen.findByText('Semaine du 9 nov.')).toBeInTheDocument()
     expect(await screen.findByText(labels.week.enterBudget)).toBeInTheDocument()
     expect(weekTotal()).toBe('—')
 
-    await typeBudget('lun. 9 nov.', '1:30')
+    await typeBudget('lun. 9 nov.', '130')
     await vi.waitFor(() => expect(weekTotal()).toBe('1:30'))
     expect(budgetInput('lun. 9 nov.')).toHaveValue('1:30')
 
@@ -47,20 +47,42 @@ describe('Onglet Semaine', () => {
     await vi.waitFor(() => expect(weekTotal()).toBe('0:00'))
   })
 
-  it('saisie illisible refusée avec un message ; la valeur précédente revient', async () => {
+  it('saisie micro-ondes : 1 → 0:01, 13 → 0:13, 130 → 1:30 ; « 90 » vaut 1:30', async () => {
     renderApp('/semaine')
-    await screen.findByText('Semaine du 9 nov.')
+    const input = await screen.findByLabelText(labels.week.budgetOf('lun. 9 nov.'))
+    await userEvent.click(input)
+    await userEvent.type(input, '1')
+    expect(input).toHaveValue('0:01')
+    await userEvent.type(input, '3')
+    expect(input).toHaveValue('0:13')
+    await userEvent.type(input, '0')
+    expect(input).toHaveValue('1:30')
+    await userEvent.type(input, '{Backspace}')
+    expect(input).toHaveValue('0:13')
+    await userEvent.tab()
+    await vi.waitFor(() => expect(weekTotal()).toBe('0:13'))
+
     await typeBudget('lun. 9 nov.', '90')
     await vi.waitFor(() => expect(weekTotal()).toBe('1:30'))
-    await typeBudget('lun. 9 nov.', 'abc')
-    expect(await screen.findByRole('status')).toHaveTextContent(labels.duration.invalid)
     expect(budgetInput('lun. 9 nov.')).toHaveValue('1:30')
+  })
+
+  it('au toucher, la première frappe remplace la valeur ; lettres ignorées', async () => {
+    await db.dailyBudgets.put({ day: '2026-11-09', durationSec: 5400 })
+    renderApp('/semaine')
+    await vi.waitFor(() => expect(weekTotal()).toBe('1:30'))
+    const input = budgetInput('lun. 9 nov.')
+    await userEvent.click(input)
+    await userEvent.keyboard('4a5')
+    expect(input).toHaveValue('0:45')
+    await userEvent.tab()
+    await vi.waitFor(() => expect(weekTotal()).toBe('0:45'))
   })
 
   it('navigation sur 3 semaines en arrière et retour : chaque semaine garde ses valeurs', async () => {
     renderApp('/semaine')
     await screen.findByText('Semaine du 9 nov.')
-    await typeBudget('lun. 9 nov.', '1:00')
+    await typeBudget('lun. 9 nov.', '100')
     for (const [label, day] of [
       ['Semaine du 2 nov.', 'lun. 2 nov.'],
       ['Semaine du 26 oct.', 'lun. 26 oct.'],
@@ -68,7 +90,7 @@ describe('Onglet Semaine', () => {
     ]) {
       await userEvent.click(screen.getByRole('button', { name: labels.week.previous }))
       expect(await screen.findByText(label)).toBeInTheDocument()
-      await typeBudget(day, '0:45')
+      await typeBudget(day, '45')
     }
     for (const label of ['Semaine du 26 oct.', 'Semaine du 2 nov.', 'Semaine du 9 nov.']) {
       await userEvent.click(screen.getByRole('button', { name: labels.week.next }))
@@ -129,7 +151,7 @@ describe('Temps prévu par projet', () => {
     expect(await screen.findByLabelText(labels.week.plannedOf('Ballade'))).toHaveValue('')
     expect(total()).toHaveTextContent('—')
     expect(screen.queryByText(/(sous|au-dessus|pile).* de la semaine$/)).toBeNull()
-    await typePlanned('Ballade', '4:00')
+    await typePlanned('Ballade', '400')
     await vi.waitFor(() => expect(total()).toHaveTextContent('4:00'))
     expect(screen.getByText('5:30 sous le budget de la semaine')).toBeInTheDocument()
   })
@@ -137,14 +159,14 @@ describe('Temps prévu par projet', () => {
   it('prévu 10:00 pour 9:30 de budget : case et phrase en rouge avec ▲ ; 9:00 : aucun rouge', async () => {
     await setup()
     renderApp('/semaine')
-    await typePlanned('Ballade', '6:00')
-    await typePlanned('Déchiffrage', '4:00')
+    await typePlanned('Ballade', '600')
+    await typePlanned('Déchiffrage', '400')
     await vi.waitFor(() => expect(total()).toHaveTextContent('10:00'))
     expect(total()).toHaveAttribute('data-over')
     const phrase = screen.getByText('▲ 0:30 au-dessus du budget de la semaine')
     expect(phrase).toHaveClass('text-over')
 
-    await typePlanned('Déchiffrage', '3:00')
+    await typePlanned('Déchiffrage', '300')
     await vi.waitFor(() => expect(total()).toHaveTextContent('9:00'))
     expect(total()).not.toHaveAttribute('data-over')
     expect(document.querySelector('.text-over')).toBeNull()
