@@ -1,7 +1,7 @@
 import { addWeeks, toDay, weekStart as weekStartOf } from './dates'
 import { db } from './db'
 import { ValidationError } from './errors'
-import { listProjects, type ProjectColor } from './projects'
+import { isArchived, listProjects, type ProjectColor } from './projects'
 import type { Project, Section, SectionPlacement, Timestamp, WeekStart } from './types'
 
 // Planning macro (R13, R14) : le premier placement d'une section est figé (prévu
@@ -86,9 +86,10 @@ export async function getProjectPlanning(
 ): Promise<ProjectPlanning | null> {
   const project = await db.projects.get(projectId)
   if (!project) return null
-  const sections = (await db.sections.where('projectId').equals(projectId).toArray()).sort(
-    (a, b) => a.order - b.order || a.createdAt - b.createdAt,
-  )
+  // Lot 14 : les sections archivées sortent du planning (leurs placements restent en base).
+  const sections = (await db.sections.where('projectId').equals(projectId).toArray())
+    .filter((s) => !isArchived(s))
+    .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)
   const placements = await db.sectionPlacements
     .where('sectionId')
     .anyOf(sections.map((s) => s.id))

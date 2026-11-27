@@ -22,6 +22,8 @@ interface SectionRow {
   id?: string
   name: string
   removed: boolean
+  /** Lot 14 : section existante à archiver à l'enregistrement. */
+  archive?: boolean
   tasks: TaskRow[]
 }
 interface Form {
@@ -68,6 +70,7 @@ function toDraft(form: Form, id?: string): ProjectDraft {
       .map((s) => ({
         id: s.id,
         name: s.name,
+        archive: s.archive,
         tasks: s.tasks
           .filter((t) => !t.removed)
           .map((t) => ({ id: t.id, label: t.label, archive: t.archive })),
@@ -219,16 +222,23 @@ export function ProjectEditorScreen() {
 
       <p className={ui.label}>{labels.editor.sections}</p>
       {form.sections.map((s, si) =>
-        s.removed ? (
+        s.removed || s.archive ? (
           <div
             key={s.key}
             className={`${ui.card} flex items-center justify-between gap-2 text-sm text-muted`}
           >
-            <span className="line-through">{labels.editor.sectionRemoved(s.name)}</span>
+            <span className={s.removed ? 'line-through' : undefined}>
+              {s.removed
+                ? labels.editor.sectionRemoved(s.name)
+                : labels.editor.sectionArchived(s.name)}
+            </span>
             <button
               type="button"
               className={`${smallAction} text-felt`}
-              onClick={() => updateSection(s.key, (x) => ({ ...x, removed: false }))}
+              aria-label={labels.editor.restoreLabel(s.name)}
+              onClick={() =>
+                updateSection(s.key, (x) => ({ ...x, removed: false, archive: false }))
+              }
             >
               {labels.editor.restore}
             </button>
@@ -251,6 +261,16 @@ export function ProjectEditorScreen() {
                   else addTaskAfter(s.key)
                 }}
               />
+              {s.id && (
+                <button
+                  type="button"
+                  className={smallAction}
+                  aria-label={labels.editor.archiveSectionLabel(s.name)}
+                  onClick={() => updateSection(s.key, (x) => ({ ...x, archive: true }))}
+                >
+                  {labels.editor.archiveSection}
+                </button>
+              )}
               <button
                 type="button"
                 className={smallAction}

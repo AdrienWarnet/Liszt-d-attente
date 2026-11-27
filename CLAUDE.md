@@ -34,15 +34,15 @@ Avant chaque ticket, lire : ce fichier, `docs/brief.md` (règles métier R1–R2
 - Horodatages = `number` (epoch ms).
 - IDs = `crypto.randomUUID()`.
 - Chrono : temps **toujours calculé** depuis les horodatages (`(endedAt ?? Date.now()) - startedAt`), jamais par un compteur incrémenté (les timers sont suspendus écran verrouillé). Le `setInterval` d'affichage ne sert qu'à rafraîchir l'écran.
-- Archivage et suppression de projet ne suppriment **jamais** le temps passé (suppression logique).
+- Archivage et suppression de projet ne suppriment **jamais** le temps passé (suppression logique). Un projet ou une section archivé (lot 14) sort des listes de tâches, reste visible à part (« Archive », « Sections archivées ») et se réactive ; `archivedAt` absent (données d'avant le lot 14) = non archivé.
 - Une section ou une tâche ne peut être supprimée (vraie suppression) que si aucun temps n'y est enregistré (lot 3) ; sinon on l'archive.
 - Toute écriture multi-tables passe par `db.transaction('rw', ...)`.
 
 ## Modèle de données (Dexie, version 1)
 | Table | Clé / index | Champs |
 |---|---|---|
-| `projects` | `id`, `deletedAt` | `name`, `startDate: string\|null`, `endDate: string\|null`, `deletedAt: number\|null`, `createdAt` |
-| `sections` | `id`, `projectId` | `projectId`, `name`, `progress: string\|null`, `order`, `createdAt` |
+| `projects` | `id`, `deletedAt` | `name`, `startDate: string\|null`, `endDate: string\|null`, `deletedAt: number\|null`, `archivedAt?: number\|null` (lot 14, non indexé), `createdAt` |
+| `sections` | `id`, `projectId` | `projectId`, `name`, `progress: string\|null`, `order`, `archivedAt?: number\|null` (lot 14, non indexé), `createdAt` |
 | `tasks` | `id`, `sectionId`, `projectId`, `status` | `sectionId`, `projectId` (dénormalisé), `label`, `status: 'active'\|'archived'`, `archivedAt: number\|null`, `createdAt` |
 | `sessions` | `id`, `day`, `endedAt` | `startedAt`, `endedAt: number\|null`, `day` (jour de démarrage) |
 | `sessionTasks` | `[sessionId+taskId]`, `sessionId`, `taskId` | `order`, `correctedDurationSec: number\|null` |

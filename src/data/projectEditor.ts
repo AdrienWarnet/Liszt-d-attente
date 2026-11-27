@@ -1,7 +1,7 @@
 import { monotonicNow } from './clock'
 import { db } from './db'
 import { ValidationError } from './errors'
-import { purgeTask, taskHasTime } from './projects'
+import { isArchived, purgeTask, taskHasTime } from './projects'
 import type { Day, Project, Section, Task } from './types'
 
 // Écran d'édition du projet (lot 5) : tout est enregistré d'un bloc, en une transaction.
@@ -20,6 +20,8 @@ export interface SectionDraft {
   id?: string
   name: string
   tasks: TaskDraft[]
+  /** Section existante à archiver à l'enregistrement (lot 14). */
+  archive?: boolean
 }
 
 export interface ProjectDraft {
@@ -32,13 +34,13 @@ export interface ProjectDraft {
   sections: SectionDraft[]
 }
 
-/** Charge un projet existant dans le format de l'éditeur (tâches actives seulement). */
+/** Charge un projet existant dans le format de l'éditeur (tâches actives, sections non archivées). */
 export async function loadProjectDraft(projectId: string): Promise<ProjectDraft | null> {
   const project = await db.projects.get(projectId)
   if (!project || project.deletedAt !== null) return null
-  const sections = (await db.sections.where('projectId').equals(projectId).toArray()).sort(
-    (a, b) => a.order - b.order || a.createdAt - b.createdAt,
-  )
+  const sections = (await db.sections.where('projectId').equals(projectId).toArray())
+    .filter((s) => !isArchived(s))
+    .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)
   const tasks = (await db.tasks.where('projectId').equals(projectId).toArray())
     .filter((t) => t.status === 'active')
     .sort((a, b) => a.createdAt - b.createdAt)
@@ -63,6 +65,8 @@ export async function loadProjectDraft(projectId: string): Promise<ProjectDraft 
  *   refus `hasTime` (détails = libellés concernés) ; on peut l'archiver à la place.
  * - Les tâches archivées n'apparaissent pas dans l'éditeur et ne sont pas touchées
  *   (sauf si leur section est retirée).
+ * - Lot 14 : les sections archivées n'apparaissent pas non plus et ne sont jamais
+ *   supprimées ; une section marquée `archive` est archivée (ses tâches restent telles quelles).
  * Renvoie l'identifiant du projet.
  */
 export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
@@ -120,11 +124,15 @@ export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
       const keptTaskIds = new Set(sections.flatMap((s) => s.tasks.map((t) => t.id)).filter(Boolean))
 
       // Suppressions : tâches actives retirées et sections retirées (avec toutes leurs tâches).
-      const removedSections = existingSections.filter((s) => !keptSectionIds.has(s.id))
+      // Les sections archivées, absentes de l'éditeur, ne sont pas « retirées ».
+      const removedSections = existingSections.filter(
+        (s) => !keptSectionIds.has(s.id) && !isArchived(s),
+      )
+      const archivedSectionIds = new Set(existingSections.filter(isArchived).map((s) => s.id))
       const removedTasks = existingTasks.filter(
         (t) =>
           removedSections.some((s) => s.id === t.sectionId) ||
-          (t.status === 'active' && !keptTaskIds.has(t.id)),
+          (t.status === 'active' && !keptTaskIds.has(t.id) && !archivedSectionIds.has(t.sectionId)),
       )
       const blocked: string[] = []
       for (const t of removedTasks) if (await taskHasTime(t.id)) blocked.push(t.label)
@@ -141,7 +149,12 @@ export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
         let section: Section
         const current = s.id ? existingSections.find((x) => x.id === s.id) : undefined
         if (current) {
-          section = { ...current, name: s.name, order }
+          section = {
+            ...current,
+            name: s.name,
+            order,
+            ...(s.archive ? { archivedAt: now } : {}),
+          }
           await db.sections.put(section)
         } else {
           section = {

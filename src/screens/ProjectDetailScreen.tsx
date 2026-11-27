@@ -6,7 +6,13 @@ import { useToast } from '../components/Toast'
 import { ui } from '../components/ui'
 import { formatDayMonth } from '../data/dates'
 import { useProject, useSectionsWithTasks } from '../data/hooks'
-import { deleteProject } from '../data/projects'
+import {
+  archiveProject,
+  deleteProject,
+  isArchived,
+  reactivateProject,
+  reactivateSection,
+} from '../data/projects'
 import type { Project } from '../data/types'
 import { labels } from '../labels'
 import { ArchivedTasks } from './projects/Archiving'
@@ -45,6 +51,9 @@ export function ProjectDetailScreen() {
   }
 
   const { project } = data
+  const archived = isArchived(project)
+  const active = sections?.filter((d) => !isArchived(d.section))
+  const archivedSections = sections?.filter((d) => isArchived(d.section)) ?? []
   const chip = `${ui.chip} inline-flex items-center`
   return (
     <Screen title={project.name} subtitle={projectSubtitle(project)} back="/projets">
@@ -58,12 +67,40 @@ export function ProjectDetailScreen() {
         <Link to={`/projets/${project.id}/bilan`} className={chip}>
           {labels.projects.report}
         </Link>
+        {!archived && (
+          <button
+            type="button"
+            className={chip}
+            onClick={async () => {
+              await archiveProject(project.id)
+              toast(labels.projects.projectArchived)
+            }}
+          >
+            {labels.projects.archiveProject}
+          </button>
+        )}
         <button type="button" className={ui.chipDanger} onClick={() => setConfirmDelete(true)}>
           {labels.projects.delete}
         </button>
       </div>
 
-      {sections?.length === 0 && (
+      {archived && (
+        <div className={`${ui.card} mb-3.5`}>
+          <p className={`${ui.fact} mb-2`}>{labels.projects.archivedBanner}</p>
+          <button
+            type="button"
+            className={`${ui.secondary} w-full`}
+            onClick={async () => {
+              await reactivateProject(project.id)
+              toast(labels.projects.projectReactivated)
+            }}
+          >
+            {labels.projects.reactivateProject}
+          </button>
+        </div>
+      )}
+
+      {active?.length === 0 && (
         <>
           <p className={`${ui.fact} mb-3`}>{labels.projects.noSection}</p>
           <Link
@@ -74,13 +111,44 @@ export function ProjectDetailScreen() {
           </Link>
         </>
       )}
-      {sections?.map((data) => (
+      {active?.map((data) => (
         <SectionCard
           key={data.section.id}
           data={data}
           footer={<ArchivedTasks tasks={data.archivedTasks} />}
         />
       ))}
+
+      {/* Lot 14 : sections archivées, en bas, réactivables. */}
+      {archivedSections.length > 0 && (
+        <section aria-label={labels.projects.archivedSections}>
+          <p className={ui.label}>{labels.projects.archivedSections}</p>
+          {archivedSections.map(({ section, activeTasks, archivedTasks }) => (
+            <div
+              key={section.id}
+              className={`${ui.card} flex items-center justify-between gap-2.5 text-muted`}
+            >
+              <div className="min-w-0">
+                <strong>{section.name}</strong>
+                <div className={ui.crumb}>
+                  {labels.projects.archivedSectionTasks(activeTasks.length + archivedTasks.length)}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="min-h-11 shrink-0 rounded-lg px-2 text-xs font-semibold text-felt"
+                aria-label={labels.projects.reactivateSection(section.name)}
+                onClick={async () => {
+                  await reactivateSection(section.id)
+                  toast(labels.projects.sectionReactivated)
+                }}
+              >
+                {labels.projects.reactivate}
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
 
       <Sheet
         open={confirmDelete}
