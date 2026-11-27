@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  durationFromParts,
-  durationToParts,
+  durationFromDigits,
+  durationToDigits,
+  editDurationDigits,
   formatClock,
   formatDuration,
+  formatDurationDigits,
   sumNullable,
 } from './durations'
 
@@ -41,37 +43,71 @@ describe('formatDuration', () => {
   })
 })
 
-describe('durationToParts / durationFromParts (lot 10)', () => {
-  it('valeur absente (null) → deux cases vides, et inversement', () => {
-    expect(durationToParts(null)).toEqual({ hours: '', minutes: '' })
-    expect(durationFromParts({ hours: '', minutes: '' })).toBeNull()
-    expect(durationFromParts({ hours: ' ', minutes: '' })).toBeNull()
+describe('saisie micro-ondes (lot 10)', () => {
+  // Simule la case : chaque frappe s'ajoute au texte affiché (« < » = retour arrière).
+  const type = (keys: string, from = '') =>
+    [...keys].reduce(
+      (d, k) =>
+        editDurationDigits(
+          d,
+          { raw: formatDurationDigits(d) + (k === '<' ? '' : k), deleting: k === '<' },
+          false,
+        ),
+      from,
+    )
+
+  it('valeur absente (null) ↔ aucun chiffre', () => {
+    expect(durationToDigits(null)).toBe('')
+    expect(durationFromDigits('')).toBeNull()
+    expect(formatDurationDigits('')).toBe('')
   })
 
   it('zéro saisi → 0 (différent de null)', () => {
-    expect(durationToParts(0)).toEqual({ hours: '0', minutes: '00' })
-    expect(durationFromParts({ hours: '0', minutes: '' })).toBe(0)
-    expect(durationFromParts({ hours: '', minutes: '0' })).toBe(0)
+    expect(type('0')).toBe('0')
+    expect(formatDurationDigits('0')).toBe('0:00')
+    expect(durationFromDigits('0')).toBe(0)
+    expect(durationToDigits(0)).toBe('0')
   })
 
-  it('« 1 » h « 30 » min = 1:30 ; une case vide compte 0', () => {
-    expect(durationFromParts({ hours: '1', minutes: '30' })).toBe(5400)
-    expect(durationFromParts({ hours: '2', minutes: '' })).toBe(7200)
-    expect(durationFromParts({ hours: '', minutes: '45' })).toBe(2700)
+  it('les chiffres entrent par la droite : 1 → 0:01, 13 → 0:13, 130 → 1:30', () => {
+    expect(formatDurationDigits(type('1'))).toBe('0:01')
+    expect(formatDurationDigits(type('13'))).toBe('0:13')
+    expect(formatDurationDigits(type('130'))).toBe('1:30')
+    expect(durationFromDigits(type('130'))).toBe(5400)
+    expect(durationFromDigits(type('200'))).toBe(7200)
+    expect(durationFromDigits(type('1045'))).toBe(10 * 3600 + 45 * 60)
   })
 
-  it('minutes au-delà de 59 acceptées : « 90 » min = 1:30', () => {
-    expect(durationFromParts({ hours: '', minutes: '90' })).toBe(5400)
-    expect(durationToParts(5400)).toEqual({ hours: '1', minutes: '30' })
+  it('« 90 » s’affiche 0:90 pendant la saisie et vaut 1:30', () => {
+    expect(formatDurationDigits(type('90'))).toBe('0:90')
+    expect(durationFromDigits(type('90'))).toBe(5400)
+    expect(durationToDigits(5400)).toBe('130')
   })
 
-  it('découpe arrondie à la minute, comme l’affichage', () => {
-    expect(durationToParts(3929)).toEqual({ hours: '1', minutes: '05' })
-    expect(durationToParts(3570)).toEqual({ hours: '1', minutes: '00' })
+  it('retour arrière : enlève le dernier chiffre, jusqu’à vide', () => {
+    expect(type('130<')).toBe('13')
+    expect(type('1<')).toBe('')
+    expect(type('<')).toBe('')
   })
 
-  it('caractères autres que des chiffres ignorés', () => {
-    expect(durationFromParts({ hours: '1h', minutes: ':05' })).toBe(3900)
+  it('zéros de tête ignorés, 4 chiffres au plus, lettres ignorées', () => {
+    expect(type('0045')).toBe('45')
+    expect(type('123456')).toBe('1234')
+    expect(type('1a3:0')).toBe('130')
+  })
+
+  it('après le focus, la première frappe remplace la valeur', () => {
+    // Texte sélectionné au focus : le navigateur a déjà remplacé.
+    expect(editDurationDigits('130', { raw: '4', deleting: false, typed: '4' }, true)).toBe('4')
+    // Curseur resté en fin de texte (tap sur Android) : la frappe remplace quand même.
+    expect(editDurationDigits('130', { raw: '1:304', deleting: false, typed: '4' }, true)).toBe('4')
+    expect(editDurationDigits('130', { raw: '', deleting: true }, true)).toBe('')
+  })
+
+  it('valeur existante → chiffres, arrondis à la minute', () => {
+    expect(durationToDigits(2700)).toBe('45')
+    expect(durationToDigits(3929)).toBe('105')
+    expect(durationToDigits(36000)).toBe('1000')
   })
 })
 

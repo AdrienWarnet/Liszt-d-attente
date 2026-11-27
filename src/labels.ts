@@ -135,13 +135,6 @@ export const labels = {
     remaining: (rest: string, capitalized = true) => `${capitalized ? 'Reste' : 'reste'} ${rest}`,
   },
 
-  duration: {
-    hours: 'h',
-    minutes: 'min',
-    hoursOf: (label: string) => `${label}, heures`,
-    minutesOf: (label: string) => `${label}, minutes`,
-  },
-
   week: {
     previous: 'Semaine précédente',
     next: 'Semaine suivante',
@@ -252,7 +245,7 @@ export const labels = {
     add: 'Ajouter',
     added: 'Ajout manuel enregistré',
     errChooseTask: 'Choisis une tâche',
-    errDuration: 'Indique une durée, par exemple 0 h 45',
+    errDuration: 'Indique une durée : 45 pour 0:45, 130 pour 1:30',
     recent: 'Derniers ajouts manuels',
     none: 'Aucun ajout manuel.',
     remove: (task: string) => `Supprimer l’ajout manuel ${task}`,

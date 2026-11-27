@@ -5,7 +5,6 @@ import { db } from '../data/db'
 import { createProject, createSection, createTask } from '../data/projects'
 import { getRealTime } from '../data/sessions'
 import { labels } from '../labels'
-import { getDuration, typeDuration } from '../test/duration'
 import { clearDb, renderApp } from '../test/renderApp'
 
 beforeAll(() => vi.stubEnv('TZ', 'Europe/Paris'))
@@ -32,7 +31,7 @@ describe('Ajout manuel (4.6)', () => {
     await userEvent.selectOptions(screen.getByLabelText(labels.manual.task), task.id)
     expect(screen.getByLabelText(labels.manual.day)).toHaveValue('2026-11-12')
     await userEvent.selectOptions(screen.getByLabelText(labels.manual.day), '2026-11-10')
-    await typeDuration(getDuration(labels.manual.duration), '', '45')
+    await userEvent.type(screen.getByLabelText(labels.manual.duration), '45')
     await userEvent.click(screen.getByRole('button', { name: labels.manual.add }))
     expect(await screen.findByRole('status')).toHaveTextContent(labels.manual.added)
     expect(await getRealTime({ days: ['2026-11-10'] })).toBe(45 * 60)
@@ -54,7 +53,7 @@ describe('Ajout manuel (4.6)', () => {
     await userEvent.selectOptions(screen.getByLabelText(labels.manual.task), task.id)
     await userEvent.click(screen.getByRole('button', { name: labels.manual.add }))
     expect(await screen.findByText(labels.manual.errDuration)).toBeInTheDocument()
-    await typeDuration(getDuration(labels.manual.duration), '0', '')
+    await userEvent.type(screen.getByLabelText(labels.manual.duration), '0')
     await userEvent.click(screen.getByRole('button', { name: labels.manual.add }))
     expect(await db.manualEntries.count()).toBe(0)
   })

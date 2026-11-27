@@ -4,7 +4,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { db } from '../data/db'
 import { archiveTask, createProject, createSection, createTask } from '../data/projects'
 import { labels } from '../labels'
-import { durationText, findDuration, getDuration, typeDuration } from '../test/duration'
 import { clearDb, renderApp } from '../test/renderApp'
 
 beforeAll(() => vi.stubEnv('TZ', 'Europe/Paris'))
@@ -62,7 +61,7 @@ describe('Vue Jour', () => {
     renderApp(`/semaine/jour/${DAY}`)
     expect(await screen.findByText(labels.day.noPlannedTasks)).toBeInTheDocument()
     await planViaSheet(['m. 23-30', 'Sonatine'])
-    expect(durationText(await findDuration(labels.day.plannedOf('m. 23-30')))).toBe('')
+    expect(await screen.findByLabelText(labels.day.plannedOf('m. 23-30'))).toHaveValue('')
     expect(screen.queryByTestId('day-facts')).toBeNull()
     const headers = screen.getAllByText(/^(Ballade|Déchiffrage)$/)
     expect(headers.map((h) => h.textContent)).toEqual(['Ballade', 'Déchiffrage'])
@@ -83,7 +82,10 @@ describe('Vue Jour', () => {
     )
     expect(within(facts).getByText('▲ 0:45 au-dessus du budget')).toHaveClass('text-over')
 
-    await typeDuration(getDuration(labels.day.plannedOf('m. 45-52')), '', '15')
+    const input = screen.getByLabelText(labels.day.plannedOf('m. 45-52'))
+    await userEvent.click(input)
+    await userEvent.clear(input)
+    await userEvent.type(input, '15{Enter}')
     await vi.waitFor(() =>
       expect(screen.getByTestId('day-facts')).toHaveTextContent('Prévu 1:15 · 0:15 sous le budget'),
     )
@@ -108,8 +110,8 @@ describe('Vue Jour', () => {
     renderApp(`/semaine/jour/${DAY}`)
     expect(await screen.findByText(labels.day.archived)).toBeInTheDocument()
     await planViaSheet(['Sonatine'])
-    await findDuration(labels.day.plannedOf('Sonatine'))
-    expect(getDuration(labels.day.plannedOf('m. 23-30'))).toBeInTheDocument()
+    await screen.findByLabelText(labels.day.plannedOf('Sonatine'))
+    expect(screen.getByLabelText(labels.day.plannedOf('m. 23-30'))).toBeInTheDocument()
     expect(await db.taskDayPlans.where('day').equals(DAY).count()).toBe(2)
   })
 
@@ -118,7 +120,7 @@ describe('Vue Jour', () => {
     renderApp(`/semaine/jour/${DAY}`)
     await screen.findByText(labels.day.noPlannedTasks)
     await planViaSheet(['m. 23-30', 'm. 45-52'])
-    await findDuration(labels.day.plannedOf('m. 45-52'))
+    await screen.findByLabelText(labels.day.plannedOf('m. 45-52'))
     await userEvent.click(screen.getByRole('button', { name: labels.common.back }))
     const row = await screen.findByRole('button', { name: labels.week.dayDetail('mar. 10 nov.') })
     await vi.waitFor(() => expect(row).toHaveTextContent('Réel — · 2 tâches'))
@@ -133,8 +135,10 @@ describe('Vue Jour : fait et imprévues (lot 7)', () => {
     await addManualEntry(a.id, DAY, 2700)
     await addManualEntry(c.id, DAY, 1200)
     renderApp(`/semaine/jour/${DAY}`)
-    const plannedInput = await findDuration(labels.day.plannedOf('m. 23-30'))
-    expect(plannedInput.parentElement).toHaveTextContent(`Passages · ${labels.day.done('0:45')}`)
+    const plannedInput = await screen.findByLabelText(labels.day.plannedOf('m. 23-30'))
+    expect(plannedInput.closest('div.flex')).toHaveTextContent(
+      `Passages · ${labels.day.done('0:45')}`,
+    )
     const unplanned = await screen.findByRole('region', { name: labels.day.unplanned })
     expect(unplanned).toHaveTextContent('Sonatine')
     expect(unplanned).toHaveTextContent(`Clementi · ${labels.day.done('0:20')}`)
@@ -142,7 +146,7 @@ describe('Vue Jour : fait et imprévues (lot 7)', () => {
     await userEvent.click(
       within(unplanned).getByRole('button', { name: labels.day.addToPlanLabel('Sonatine') }),
     )
-    expect(durationText(await findDuration(labels.day.plannedOf('Sonatine')))).toBe('')
+    expect(await screen.findByLabelText(labels.day.plannedOf('Sonatine'))).toHaveValue('')
     await vi.waitFor(() =>
       expect(screen.queryByRole('region', { name: labels.day.unplanned })).toBeNull(),
     )

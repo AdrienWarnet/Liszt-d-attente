@@ -1,122 +1,105 @@
-import { useRef, useState, type FocusEvent } from 'react'
-import { durationFromParts, durationToParts, type DurationParts } from '../data/durations'
+import { useRef, useState, type ChangeEvent } from 'react'
+import {
+  durationFromDigits,
+  durationToDigits,
+  editDurationDigits,
+  formatDurationDigits,
+} from '../data/durations'
 import type { DurationSec } from '../data/types'
 import { labels } from '../labels'
 
-/** Case de durée en lecture seule (ex. total prévu), alignée sur la largeur des deux cases. */
 export const durationBox =
-  'w-[108px] shrink-0 rounded-[10px] bg-felt-soft px-2.5 py-2.5 text-right font-bold text-felt tabular-nums'
+  'w-[76px] shrink-0 rounded-[10px] bg-felt-soft px-2.5 py-2.5 text-right font-bold text-felt tabular-nums'
 
-const box =
-  'flex min-h-11 cursor-text items-baseline justify-end rounded-[10px] bg-felt-soft px-1.5 py-2.5 font-bold text-felt tabular-nums focus-within:ring-2 focus-within:ring-felt focus-within:ring-inset'
-const field =
-  'w-[3ch] bg-transparent text-right outline-none placeholder:text-felt/60 focus-visible:outline-none'
-const unit = 'ml-0.5 text-[11px] font-semibold'
-
-interface DurationFieldsProps {
-  parts: DurationParts
-  onChange: (parts: DurationParts) => void
-  /** Nom du groupe ; chaque case reçoit « …, heures » / « …, minutes ». */
+interface DurationFieldProps {
+  /** Chiffres saisis (« 130 » = 1:30) ; « » = vide. */
+  digits: string
+  onChange: (digits: string) => void
   label: string
-  /** Entrée dans la case des minutes (dernière case). */
-  onDone?: () => void
+  id?: string
+  className?: string
   onFocus?: () => void
-  /** Le focus quitte les deux cases (pas le passage de « h » à « min »). */
-  onLeave?: () => void
+  onBlur?: () => void
+  onDone?: () => void
 }
 
 /**
- * Deux cases « h » et « min » au pavé numérique (lot 10) : Android n'offre pas « : »
- * sur ce clavier. Chiffres seulement ; « — » dans une case vide.
+ * Case durée « micro-ondes » (lot 10) : pavé numérique, les chiffres entrent par la droite
+ * (1 → 0:01, 13 → 0:13, 130 → 1:30). Au focus, la première frappe remplace la valeur.
  */
-export function DurationFields({
-  parts,
+export function DurationField({
+  digits,
   onChange,
   label,
-  onDone,
+  id,
+  className = `${durationBox} placeholder:text-felt/60`,
   onFocus,
-  onLeave,
-}: DurationFieldsProps) {
-  const minutesRef = useRef<HTMLInputElement>(null)
-  const digits = (text: string) => text.replace(/\D/g, '').slice(0, 3)
-  const common = {
-    inputMode: 'numeric' as const,
-    pattern: '[0-9]*',
-    placeholder: labels.emptyValue,
-    className: field,
-    onFocus: (e: FocusEvent<HTMLInputElement>) => {
-      onFocus?.()
-      e.currentTarget.select()
-    },
+  onBlur,
+  onDone,
+}: DurationFieldProps) {
+  const fresh = useRef(false)
+
+  const change = (e: ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value
+    const { inputType, data } = e.nativeEvent as Partial<InputEvent>
+    const deleting =
+      inputType?.startsWith('delete') ?? raw.length < formatDurationDigits(digits).length
+    onChange(editDurationDigits(digits, { raw, deleting, typed: data }, fresh.current))
+    fresh.current = false
   }
 
   return (
-    <div
-      role="group"
+    <input
+      id={id}
+      inputMode="numeric"
+      autoComplete="off"
       aria-label={label}
-      className="flex shrink-0 gap-1"
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) onLeave?.()
+      placeholder={labels.emptyValue}
+      className={className}
+      value={formatDurationDigits(digits)}
+      onFocus={(e) => {
+        fresh.current = true
+        onFocus?.()
+        e.currentTarget.select()
       }}
-    >
-      <label className={`${box} w-[46px]`}>
-        <input
-          {...common}
-          aria-label={labels.duration.hoursOf(label)}
-          enterKeyHint="next"
-          value={parts.hours}
-          onChange={(e) => onChange({ ...parts, hours: digits(e.target.value) })}
-          onKeyDown={(e) => e.key === 'Enter' && minutesRef.current?.focus()}
-        />
-        <span className={unit}>{labels.duration.hours}</span>
-      </label>
-      <label className={`${box} w-[58px]`}>
-        <input
-          {...common}
-          ref={minutesRef}
-          aria-label={labels.duration.minutesOf(label)}
-          enterKeyHint="done"
-          value={parts.minutes}
-          onChange={(e) => onChange({ ...parts, minutes: digits(e.target.value) })}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter') return
-            if (onDone) onDone()
-            else e.currentTarget.blur()
-          }}
-        />
-        <span className={unit}>{labels.duration.minutes}</span>
-      </label>
-    </div>
+      onChange={change}
+      onBlur={onBlur}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter') return
+        if (onDone) onDone()
+        else e.currentTarget.blur()
+      }}
+    />
   )
 }
 
 interface DurationInputProps {
   value: DurationSec | null
-  /** Appelé quand on quitte les deux cases, si la valeur a changé ; `null` = cases vidées. */
+  /** Appelé à la sortie de la case si la valeur a changé ; `null` = case vidée (non saisi). */
   onCommit: (value: DurationSec | null) => unknown
   label: string
 }
 
-/** Durée enregistrée dès qu'on quitte les cases « h » et « min » (proto : case `felt-soft`). */
+/** Durée enregistrée à la sortie de la case (proto : case `felt-soft`, « — » si vide). */
 export function DurationInput({ value, onCommit, label }: DurationInputProps) {
-  const [draft, setDraft] = useState<DurationParts | null>(null)
-  const shown = durationToParts(value)
+  const [draft, setDraft] = useState<string | null>(null)
+  const shown = durationToDigits(value)
 
   const commit = () => {
     if (draft === null) return
     setDraft(null)
-    if (draft.hours === shown.hours && draft.minutes === shown.minutes) return
-    const next = durationFromParts(draft)
+    if (draft === shown) return
+    const next = durationFromDigits(draft)
     if (next !== value) onCommit(next)
   }
 
   return (
-    <DurationFields
-      parts={draft ?? shown}
+    <DurationField
+      digits={draft ?? shown}
       label={label}
       onChange={setDraft}
       onFocus={() => setDraft((d) => d ?? shown)}
-      onLeave={commit}
+      onBlur={commit}
     />
   )
 }

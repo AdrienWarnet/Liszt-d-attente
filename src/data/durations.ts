@@ -14,35 +14,55 @@ export function formatDuration(sec: DurationSec | null): string {
   return `${sign}${hours}:${String(minutes).padStart(2, '0')}`
 }
 
-/** Durée découpée pour la saisie en deux cases : heures et minutes, en texte. */
-export interface DurationParts {
-  hours: string
-  minutes: string
+// Saisie « micro-ondes » (lot 10) : les chiffres entrent par la droite, sans « : »
+// (absent du pavé numérique d'Android). 1 → 0:01, 13 → 0:13, 130 → 1:30.
+
+/** Nombre maximal de chiffres saisis (99:59). */
+export const MAX_DURATION_DIGITS = 4
+
+/** Durée → chiffres à éditer (`1:30` → « 130 », `0:45` → « 45 », `0` → « 0 », `null` → « »). */
+export function durationToDigits(sec: DurationSec | null): string {
+  if (sec === null) return ''
+  return formatDuration(Math.max(0, sec))
+    .replace(':', '')
+    .replace(/^0+(?=\d)/, '')
 }
 
-/**
- * Durée → cases « h » et « min » (lot 10), arrondie à la minute comme l'affichage.
- * `null` → deux cases vides ; `0` → « 0 » h « 00 » min.
- */
-export function durationToParts(sec: DurationSec | null): DurationParts {
-  if (sec === null) return { hours: '', minutes: '' }
-  const totalMinutes = Math.round(Math.max(0, sec) / 60)
-  return {
-    hours: String(Math.floor(totalMinutes / 60)),
-    minutes: String(totalMinutes % 60).padStart(2, '0'),
-  }
+/** Chiffres en cours de saisie → affichage `h:mm` (« 13 » → `0:13`, « 90 » → `0:90`). */
+export function formatDurationDigits(digits: string): string {
+  if (digits === '') return ''
+  const padded = digits.padStart(3, '0')
+  return `${Number(padded.slice(0, -2))}:${padded.slice(-2)}`
 }
 
+/** Chiffres → secondes. « » → `null` (non saisi). Minutes au-delà de 59 reportées : « 90 » = 1:30. */
+export function durationFromDigits(digits: string): DurationSec | null {
+  if (digits === '') return null
+  const padded = digits.padStart(3, '0')
+  return (Number(padded.slice(0, -2)) * 60 + Number(padded.slice(-2))) * 60
+}
+
+const cleanDigits = (text: string) =>
+  text
+    .replace(/\D/g, '')
+    .replace(/^0+(?=\d)/, '')
+    .slice(0, MAX_DURATION_DIGITS)
+
 /**
- * Cases « h » et « min » → secondes. Deux cases vides → `null` (non saisi) ;
- * une case vide compte 0. Les minutes peuvent dépasser 59 : « 90 » min = 1:30.
- * Tout caractère autre qu'un chiffre est ignoré.
+ * Nouveaux chiffres après une frappe dans la case.
+ * - `raw` : texte de la case après la frappe (« 0:134 » après avoir tapé 4 sur « 0:13 »).
+ * - `typed` : caractères tapés, si le navigateur les donne.
+ * - `fresh` : première frappe depuis le focus : ce qui est tapé remplace la valeur.
+ * Lettres et zéros de tête ignorés ; 4 chiffres au plus.
  */
-export function durationFromParts({ hours, minutes }: DurationParts): DurationSec | null {
-  const h = hours.replace(/\D/g, '')
-  const m = minutes.replace(/\D/g, '')
-  if (h === '' && m === '') return null
-  return (Number(h || 0) * 60 + Number(m || 0)) * 60
+export function editDurationDigits(
+  digits: string,
+  input: { raw: string; deleting: boolean; typed?: string | null },
+  fresh: boolean,
+): string {
+  if (input.deleting) return /\d/.test(input.raw) ? digits.slice(0, -1) : ''
+  if (fresh && input.typed) return cleanDigits(input.typed)
+  return cleanDigits(input.raw)
 }
 
 /** `null` si toutes les valeurs sont `null` (ou liste vide), sinon somme des non-`null`. */

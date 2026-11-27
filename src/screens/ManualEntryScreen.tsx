@@ -1,18 +1,17 @@
 import { useState } from 'react'
-import { DurationFields } from '../components/DurationInput'
+import { DurationField } from '../components/DurationInput'
 import { CloseIcon } from '../components/icons'
 import { Screen } from '../components/Screen'
 import { useToast } from '../components/Toast'
 import { ui } from '../components/ui'
 import { addDays, formatDayLabel, today } from '../data/dates'
-import { durationFromParts, formatDuration } from '../data/durations'
+import { durationFromDigits, formatDuration } from '../data/durations'
 import { useActiveTasksGrouped, useManualEntries } from '../data/hooks'
 import { addManualEntry, deleteManualEntry } from '../data/sessions'
 import { labels } from '../labels'
 
 /** Jours proposés : les 14 derniers, aujourd'hui en premier (décision PO). */
 const DAYS_BACK = 14
-const EMPTY = { hours: '', minutes: '' }
 
 /** Ajout manuel d'une durée oubliée (proto `V.manuel`). */
 export function ManualEntryScreen() {
@@ -21,16 +20,16 @@ export function ManualEntryScreen() {
   const [days] = useState(() => Array.from({ length: DAYS_BACK }, (_, i) => addDays(today(), -i)))
   const [taskId, setTaskId] = useState('')
   const [day, setDay] = useState(days[0])
-  const [duration, setDuration] = useState(EMPTY)
+  const [duration, setDuration] = useState('')
   const toast = useToast()
 
   const add = async () => {
     if (!taskId) return toast(labels.manual.errChooseTask)
-    const sec = durationFromParts(duration)
+    const sec = durationFromDigits(duration)
     if (sec === null || sec <= 0) return toast(labels.manual.errDuration)
     await addManualEntry(taskId, day, sec)
     setTaskId('')
-    setDuration(EMPTY)
+    setDuration('')
     toast(labels.manual.added)
   }
 
@@ -75,10 +74,14 @@ export function ManualEntryScreen() {
         ))}
       </select>
 
-      <p className={ui.label}>{labels.manual.duration}</p>
-      <DurationFields
-        parts={duration}
+      <label htmlFor="manual-duration" className={ui.label}>
+        {labels.manual.duration}
+      </label>
+      <DurationField
+        id="manual-duration"
+        className={`${ui.input} tabular-nums`}
         label={labels.manual.duration}
+        digits={duration}
         onChange={setDuration}
         onDone={add}
       />
