@@ -124,3 +124,38 @@ describe('éditeur de projet : modification (lot 5)', () => {
     expect((await db.projects.get(id))?.name).toBe('Ballade n°1')
   })
 })
+
+describe('ordre des tâches et des sections (lot 18)', () => {
+  it('l’ordre de l’éditeur est gardé ; une tâche peut changer de section ; une tâche créée ensuite va à la fin', async () => {
+    const id = await saveProjectDraft({
+      name: 'Ballade',
+      startDate: null,
+      endDate: null,
+      sections: [
+        { name: 'Page 1', tasks: [{ label: 'A' }, { label: 'B' }, { label: 'C' }] },
+        { name: 'Coda', tasks: [{ label: 'D' }] },
+      ],
+    })
+    const draft = (await loadProjectDraft(id))!
+    const [page1, coda] = draft.sections
+    // Coda passe en premier ; C monte en tête de Page 1 ; B part dans Coda.
+    const b = page1.tasks[1]
+    draft.sections = [
+      { ...coda, tasks: [...coda.tasks, b] },
+      { ...page1, tasks: [page1.tasks[2], page1.tasks[0]] },
+    ]
+    await saveProjectDraft(draft)
+    expect(await structure(id)).toEqual([
+      ['Coda', ['D', 'B'], []],
+      ['Page 1', ['C', 'A'], []],
+    ])
+    const { createTask } = await import('./projects')
+    await createTask(draft.sections[1].id!, 'E')
+    expect((await structure(id))[1]).toEqual(['Page 1', ['C', 'A', 'E'], []])
+    expect((await loadProjectDraft(id))!.sections[1].tasks.map((t) => t.label)).toEqual([
+      'C',
+      'A',
+      'E',
+    ])
+  })
+})

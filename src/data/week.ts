@@ -1,7 +1,13 @@
 import { toDay, weekDays } from './dates'
 import { db } from './db'
 import { formatDuration, sumNullable } from './durations'
-import { isTaskAvailable, listProjects, tableRealSec, type ProjectColor } from './projects'
+import {
+  byTaskOrder,
+  isTaskAvailable,
+  listProjects,
+  tableRealSec,
+  type ProjectColor,
+} from './projects'
 import {
   groupByProject,
   listRealEntries,
@@ -137,7 +143,7 @@ export async function getDayPlan(day: Day): Promise<ProjectGroup<PlannedTask>[]>
       (a, b) =>
         a.project.createdAt - b.project.createdAt ||
         a.section.order - b.section.order ||
-        a.task.createdAt - b.task.createdAt,
+        byTaskOrder(a.task, b.task),
     )
   return groupByProject(items)
 }
@@ -266,7 +272,7 @@ export interface DayTasks {
 const byPosition = (a: DayTask, b: DayTask) =>
   a.project.createdAt - b.project.createdAt ||
   a.section.order - b.section.order ||
-  a.task.createdAt - b.task.createdAt
+  byTaskOrder(a.task, b.task)
 
 export async function getDayTasks(day: Day, now: Timestamp): Promise<DayTasks> {
   const plans = await db.taskDayPlans.where('day').equals(day).toArray()

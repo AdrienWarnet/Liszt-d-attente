@@ -367,9 +367,11 @@ describe('Corriger un chrono pendant la session (lot 17)', () => {
     await userEvent.type(field, '15')
     await userEvent.click(within(dialog).getByRole('button', { name: labels.common.save }))
     expect(await screen.findByRole('status')).toHaveTextContent(labels.session.corrected)
-    expect(
-      await screen.findByRole('button', { name: labels.session.correctLabel('m. 23-30') }),
-    ).toHaveTextContent('0:15:00')
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: labels.session.correctLabel('m. 23-30') }),
+      ).toHaveTextContent('0:15:00'),
+    )
   })
 
   it('chrono en cours : la feuille prévient qu’il continue ; case vidée : Enregistrer grisé', async () => {

@@ -1,7 +1,7 @@
 import { monotonicNow } from './clock'
 import { db } from './db'
 import { ValidationError } from './errors'
-import { isArchived, purgeTask, sectionKind, taskHasTime } from './projects'
+import { byTaskOrder, isArchived, purgeTask, sectionKind, taskHasTime } from './projects'
 import type { Day, Project, Section, SectionKind, Task } from './types'
 
 // Écran d'édition du projet (lot 5) : tout est enregistré d'un bloc, en une transaction.
@@ -45,7 +45,7 @@ export async function loadProjectDraft(projectId: string): Promise<ProjectDraft 
     .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)
   const tasks = (await db.tasks.where('projectId').equals(projectId).toArray())
     .filter((t) => t.status === 'active')
-    .sort((a, b) => a.createdAt - b.createdAt)
+    .sort(byTaskOrder)
   return {
     id: project.id,
     name: project.name,
@@ -172,7 +172,7 @@ export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
           }
           await db.sections.add(section)
         }
-        for (const t of s.tasks) {
+        for (const [taskOrder, t] of s.tasks.entries()) {
           const existing = t.id ? existingTasks.find((x) => x.id === t.id) : undefined
           const archive = t.archive === true
           if (existing) {
@@ -180,6 +180,7 @@ export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
               ...existing,
               label: t.label,
               sectionId: section.id,
+              order: taskOrder,
               ...(archive ? { status: 'archived', archivedAt: now } : {}),
             }
             await db.tasks.put(next)
@@ -189,6 +190,7 @@ export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
               sectionId: section.id,
               projectId: project.id,
               label: t.label,
+              order: taskOrder,
               status: archive ? 'archived' : 'active',
               archivedAt: archive ? now : null,
               createdAt: monotonicNow(),

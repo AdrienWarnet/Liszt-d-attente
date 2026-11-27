@@ -47,6 +47,8 @@ export interface Task {
   label: string
   status: TaskStatus
   archivedAt: Timestamp | null
+  /** Lot 18 : rang dans sa section (écran d'édition). Absent = après les autres, par création. */
+  order?: number
   createdAt: Timestamp
 }
 

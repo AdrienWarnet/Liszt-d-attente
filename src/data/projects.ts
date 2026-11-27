@@ -12,6 +12,15 @@ const byCreation = (a: { createdAt: number; id: string }, b: { createdAt: number
   a.createdAt - b.createdAt || a.id.localeCompare(b.id)
 
 /**
+ * Ordre des tâches (lot 18) : rang choisi dans l'écran d'édition, puis celles sans rang
+ * (créées ailleurs ou avant le lot 18) par date de création.
+ */
+export const byTaskOrder = (
+  a: { order?: number; createdAt: number; id: string },
+  b: { order?: number; createdAt: number; id: string },
+) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER) || byCreation(a, b)
+
+/**
  * Couleur de chaque projet selon son rang de création parmi TOUS les projets
  * (supprimés compris), modulo 6. Ne dépend jamais de l'ordre d'affichage.
  */
@@ -279,7 +288,7 @@ const sortSections = (sections: Section[]) =>
 /** Sections d'un projet dans l'ordre, avec leurs tâches actives et archivées (par création). */
 export async function listSectionsWithTasks(projectId: string): Promise<SectionWithTasks[]> {
   const sections = sortSections(await db.sections.where('projectId').equals(projectId).toArray())
-  const tasks = (await db.tasks.where('projectId').equals(projectId).toArray()).sort(byCreation)
+  const tasks = (await db.tasks.where('projectId').equals(projectId).toArray()).sort(byTaskOrder)
   return sections.map((section) => {
     const own = tasks.filter((t) => t.sectionId === section.id)
     return {
@@ -304,7 +313,7 @@ export interface ActiveTasksGroup {
 export async function listActiveTasksGrouped(): Promise<ActiveTasksGroup[]> {
   const projects = (await listProjects()).filter((p) => !p.archived)
   const sections = (await db.sections.toArray()).filter((s) => !isArchived(s))
-  const tasks = (await db.tasks.where('status').equals('active').toArray()).sort(byCreation)
+  const tasks = (await db.tasks.where('status').equals('active').toArray()).sort(byTaskOrder)
   return projects.map(({ project, color }) => ({
     project,
     color,
