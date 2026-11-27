@@ -12,6 +12,8 @@ interface SheetProps {
   confirmLabel: string
   onConfirm: () => void
   confirmDisabled?: boolean
+  /** Libellé du bouton de gauche (par défaut « Annuler »). */
+  cancelLabel?: string
   children?: ReactNode
 }
 
@@ -23,6 +25,7 @@ export function Sheet({
   confirmLabel,
   onConfirm,
   confirmDisabled,
+  cancelLabel = labels.common.cancel,
   children,
 }: SheetProps) {
   const panel = useRef<HTMLDivElement>(null)
@@ -65,7 +68,7 @@ export function Sheet({
         <div className="min-h-0 overflow-y-auto px-5 pb-2">{children}</div>
         <footer className="flex gap-2.5 px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
           <button type="button" onClick={onClose} className={`${ui.ghost} flex-1`}>
-            {labels.common.cancel}
+            {cancelLabel}
           </button>
           <button
             type="button"
