@@ -186,9 +186,23 @@ export const labels = {
 
   session: {
     start: 'Démarrer une session',
-    startHint: 'Chronomètre tes tâches une par une',
     plannedToday: 'Prévu aujourd’hui',
     noPlannedToday: 'Aucune tâche prévue aujourd’hui.',
+    // Accueil (lot 13) : fait aujourd'hui dans le bouton, avancement des tâches prévues.
+    doneToday: 'Fait aujourd’hui',
+    doneTodaySpoken: (real: string, budget: string | null) =>
+      budget === null
+        ? `Fait aujourd’hui ${real}`
+        : `Fait aujourd’hui ${real} sur ${budget} de budget`,
+    planMyDay: 'Prévoir ma journée',
+    taskProgress: (real: string | null, planned: string | null, done: boolean) =>
+      done
+        ? `terminée, ${real} faites sur ${planned} prévues`
+        : planned === null
+          ? real === null
+            ? 'pas encore commencée'
+            : `${real} faites`
+          : `${real ?? '0:00'} faites sur ${planned} prévues`,
     manualAdd: 'Ajout manuel',
     history: 'Historique',
     addTasks: '+ Ajouter des tâches',
