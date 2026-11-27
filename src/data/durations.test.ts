@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { formatClock, formatDuration, parseDuration, sumNullable } from './durations'
+import {
+  durationFromParts,
+  durationToParts,
+  formatClock,
+  formatDuration,
+  sumNullable,
+} from './durations'
 
 describe('formatDuration', () => {
   it('valeur absente (null) → « — »', () => {
@@ -35,44 +41,37 @@ describe('formatDuration', () => {
   })
 })
 
-describe('parseDuration', () => {
-  it('vide → null', () => {
-    expect(parseDuration('')).toBeNull()
-    expect(parseDuration('   ')).toBeNull()
+describe('durationToParts / durationFromParts (lot 10)', () => {
+  it('valeur absente (null) → deux cases vides, et inversement', () => {
+    expect(durationToParts(null)).toEqual({ hours: '', minutes: '' })
+    expect(durationFromParts({ hours: '', minutes: '' })).toBeNull()
+    expect(durationFromParts({ hours: ' ', minutes: '' })).toBeNull()
   })
 
-  it('« 1:05 », « 65 » et « 1h05 » valent tous 1 h 05', () => {
-    expect(parseDuration('1:05')).toBe(3900)
-    expect(parseDuration('65')).toBe(3900)
-    expect(parseDuration('1h05')).toBe(3900)
+  it('zéro saisi → 0 (différent de null)', () => {
+    expect(durationToParts(0)).toEqual({ hours: '0', minutes: '00' })
+    expect(durationFromParts({ hours: '0', minutes: '' })).toBe(0)
+    expect(durationFromParts({ hours: '', minutes: '0' })).toBe(0)
   })
 
-  it('accepte les variantes courantes', () => {
-    expect(parseDuration(' 1H05 ')).toBe(3900)
-    expect(parseDuration('1 h 05')).toBe(3900)
-    expect(parseDuration('1h5')).toBe(3900)
-    expect(parseDuration('2h')).toBe(7200)
-    expect(parseDuration('0:45')).toBe(2700)
+  it('« 1 » h « 30 » min = 1:30 ; une case vide compte 0', () => {
+    expect(durationFromParts({ hours: '1', minutes: '30' })).toBe(5400)
+    expect(durationFromParts({ hours: '2', minutes: '' })).toBe(7200)
+    expect(durationFromParts({ hours: '', minutes: '45' })).toBe(2700)
   })
 
-  it('zéro saisi → 0 (pas null)', () => {
-    expect(parseDuration('0')).toBe(0)
-    expect(parseDuration('0:00')).toBe(0)
+  it('minutes au-delà de 59 acceptées : « 90 » min = 1:30', () => {
+    expect(durationFromParts({ hours: '', minutes: '90' })).toBe(5400)
+    expect(durationToParts(5400)).toEqual({ hours: '1', minutes: '30' })
   })
 
-  it('invalide → null', () => {
-    expect(parseDuration('abc')).toBeNull()
-    expect(parseDuration('1:75')).toBeNull()
-    expect(parseDuration('1h75')).toBeNull()
-    expect(parseDuration('1:5')).toBeNull()
-    expect(parseDuration('-10')).toBeNull()
-    expect(parseDuration('1.5')).toBeNull()
-    expect(parseDuration('h05')).toBeNull()
+  it('découpe arrondie à la minute, comme l’affichage', () => {
+    expect(durationToParts(3929)).toEqual({ hours: '1', minutes: '05' })
+    expect(durationToParts(3570)).toEqual({ hours: '1', minutes: '00' })
   })
 
-  it('aller-retour avec formatDuration', () => {
-    expect(formatDuration(parseDuration('1:05'))).toBe('1:05')
-    expect(formatDuration(parseDuration(''))).toBe('—')
+  it('caractères autres que des chiffres ignorés', () => {
+    expect(durationFromParts({ hours: '1h', minutes: ':05' })).toBe(3900)
   })
 })
 

@@ -11,6 +11,7 @@ import {
   startTask,
 } from '../data/sessions'
 import { labels } from '../labels'
+import { durationText, getDuration, typeDuration } from '../test/duration'
 import { clearDb, renderApp } from '../test/renderApp'
 
 const T0 = Date.UTC(2026, 10, 9, 17, 30) // lun. 9 nov. 18:30 à Paris
@@ -45,11 +46,9 @@ describe('Historique et correction (4.5)', () => {
     )!
     expect(card).toHaveTextContent('3:10')
     await userEvent.click(within(card).getByText(labels.history.when('lun. 9', '18:30')))
-    const input = within(card).getByLabelText(labels.history.correctLabel('m. 23-30'))
-    expect(input).toHaveValue('3:10')
-    await userEvent.click(input)
-    await userEvent.clear(input)
-    await userEvent.type(input, '0:40{Enter}')
+    const input = getDuration(labels.history.correctLabel('m. 23-30'), card)
+    expect(durationText(input)).toBe('3:10')
+    await typeDuration(input, '0', '40')
     expect(await screen.findByRole('status')).toHaveTextContent(labels.history.correctedToast)
     expect(await within(card).findByText(labels.history.corrected)).toBeInTheDocument()
     await vi.waitFor(() => expect(card.querySelector('summary')).toHaveTextContent('0:40'))
@@ -73,25 +72,21 @@ describe('Historique et correction (4.5)', () => {
     const titles = screen.getAllByText(/^(lun|dim)\. \d/).map((e) => e.textContent)
     expect(titles).toEqual([labels.history.when('lun. 9', '18:30'), 'dim. 8'])
     expect(screen.getByText(labels.history.manualTag)).toBeInTheDocument()
-    expect(screen.getAllByLabelText(/^Durée de/)).toHaveLength(1)
+    expect(screen.getAllByRole('group', { name: /^Durée de/ })).toHaveLength(1)
   })
 
-  it('vider ou saisir une durée illisible ne corrige rien', async () => {
+  it('vider les cases ou y taper des lettres ne corrige rien', async () => {
     await endedSession()
     renderApp('/sessions')
     const card = (await screen.findByText(labels.history.when('lun. 9', '18:30'))).closest(
       'details',
     )!
     await userEvent.click(within(card).getByText(labels.history.when('lun. 9', '18:30')))
-    const input = within(card).getByLabelText(labels.history.correctLabel('m. 23-30'))
-    await userEvent.click(input)
-    await userEvent.clear(input)
-    await userEvent.tab()
-    expect(input).toHaveValue('3:10')
-    await userEvent.click(input)
-    await userEvent.clear(input)
-    await userEvent.type(input, 'abc{Enter}')
-    expect(await screen.findByRole('status')).toHaveTextContent(labels.duration.invalid)
+    const input = getDuration(labels.history.correctLabel('m. 23-30'), card)
+    await typeDuration(input, '', '')
+    expect(durationText(input)).toBe('3:10')
+    await typeDuration(input, 'abc', '')
+    expect(durationText(input)).toBe('3:10')
     expect(within(card).queryByText(labels.history.corrected)).toBeNull()
   })
 })

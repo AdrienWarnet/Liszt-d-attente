@@ -51,8 +51,15 @@ function DailyBudgets({ overview, ws }: { overview: WeekOverview; ws: WeekStart 
             >
               <span className="flex justify-between gap-2 text-sm font-semibold">
                 <span>
-                  {formatDayShort(d.day)}
-                  {d.isToday && <span className="text-xs text-felt"> · {labels.week.today}</span>}
+                  <span className="whitespace-nowrap">{formatDayShort(d.day)}</span>
+                  {d.isToday && (
+                    <>
+                      {' '}
+                      <span className="text-xs whitespace-nowrap text-felt">
+                        · {labels.week.today}
+                      </span>
+                    </>
+                  )}
                 </span>
                 <small className="font-medium text-muted tabular-nums">
                   {[

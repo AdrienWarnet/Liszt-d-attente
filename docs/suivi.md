@@ -91,7 +91,14 @@ Ordre conseillé (révisé le 07/11/2026) : epic 1, puis 2.1 → lot 1 → 2.2 �
 | Lot 8 | `lot-8-total-prevu-fait-budget` | Retours d'Adele : vue Jour, carte « Budget · Réel » avec l'écart du réel (la ligne Prévu dans la carte a été retirée par le PO) ; le prévu face au budget reste en bas, rouge si au-dessus. Lot séparé, annulable seul. | CC | Fait | — |
 | Lot 9 | `lot-9-reste-sur-le-budget` | Retours d'Adele : « Reste 0:40 » (budget − réel) sur le jour (vue Jour, lignes de l'onglet Semaine) et la semaine (Avancement) ; au-delà : constat « au-dessus du budget ». Lot séparé, annulable seul. | CC | Fait | — |
 | — | — | Idée d'Adele, plus tard : vue calendrier de la semaine sur l'onglet Semaine. | — | À planifier | — |
-| — | — | Idée du PO, plus tard : corriger un chrono à la main pendant la session en cours (oubli de démarrer ou d'arrêter). Aujourd'hui : correction seulement après la session, dans Historique. | — | À planifier | — |
+| Lot 10 | `lot-10-saisie-duree-heures-minutes` | Retours d'Adele (27/11/2026) : le pavé numérique d'Android n'a pas « : ». Chaque durée se saisit dans deux cases « h » et « min » (budget du jour, prévu par projet et par tâche, ajout manuel, correction dans l'historique). Deux cases vides = non saisi (« — ») ; une case vide compte 0 ; « 90 » min = 1:30. Lot séparé, annulable seul. | CC | À vérifier | — |
+| Lot 11 | — | Retours d'Adele : dépasser le budget est une bonne chose. Réel au-dessus : « +1:20 sur le budget » en vert (jour, semaine, Bilan) ; en dessous : « Reste » inchangé, jamais en rouge ; Bilan : budget et réalisé seulement. Le prévu au-dessus du budget reste rouge « ▲ » (R12). | CC | À faire | — |
+| Lot 12 | — | Retours d'Adele : liste des sessions du jour (heure, durée) dans la vue Jour. | CC | À faire | — |
+| Lot 13 | — | Retours d'Adele : archiver un projet (partie « Archive » en bas de la liste, réactivable) et archiver une section (à la place de « retirer »). Le temps passé reste compté. | CC | À faire | — |
+| Lot 14 | — | Retours d'Adele : type « piano » ou « table » par section (« piano » par défaut, modifiable) ; temps séparé piano / table sur le jour, la semaine et le Bilan. | CC | À faire | — |
+| Lot 15 | — | Idée du PO : corriger un chrono à la main pendant la session en cours (oubli de démarrer ou d'arrêter). Aujourd'hui : correction seulement après la session, dans Historique. | CC | À faire | — |
+| Lot 16 | — | Retours d'Adele : changer l'ordre des tâches et des sections, déplacer une tâche d'une section à une autre (écarté le 07/11/2026, rouvert par le PO le 27/11/2026). | CC | À faire | — |
+| — | — | Retours d'Adele : planning des sections peu clair ni pratique — le revoir ou l'abandonner. En attente d'une discussion PO + Adele. | — | En attente | — |
 
 ## Hypothèses à vérifier
 | # | Hypothèse | Quand | Résultat |
@@ -145,3 +152,5 @@ Ordre conseillé (révisé le 07/11/2026) : epic 1, puis 2.1 → lot 1 → 2.2 �
 | 07/11/2026 | Sauvegarde : la date de dernière sauvegarde n'est mise à jour qu'une fois le fichier partagé ou téléchargé ; après une restauration, elle prend la date du fichier | Ne pas afficher « sauvegardé » si le partage est annulé | 7.1, 7.2 |
 | 07/11/2026 | Saisie des sections et tâches dans un écran d'édition avec bouton « Enregistrer » ; archivage d'une tâche déplacé dans cet écran ; plus de saisie directe dans le détail du projet | Demande PO : tâches perdues (Entrée seule pour valider, ✕ et « Archiver » à un toucher) | Lot 5, remplace la saisie de 2.2, 2.3, 2.5 |
 | 08/11/2026 | Epic 8 (mode concentration, rappel Ne pas déranger) abandonnée | Pas un besoin (PO) | 8.1, 8.2 |
+| 27/11/2026 | Durées saisies en deux cases « h » et « min » au pavé numérique ; deux cases vides = `null`, une case vide = 0 ; minutes au-delà de 59 acceptées (« 90 » min = 1:30) pour garder l'habitude de saisir en minutes | Pas de « : » sur le pavé numérique d'Android (choix PO : option C) | Lot 10 |
+| 27/11/2026 | Pour le temps réel, dépasser le budget est positif : « +1:20 sur le budget » en vert ; en dessous, jamais de rouge. Le prévu au-dessus du budget reste rouge (R12) | Adele veut travailler le plus possible (PO) | Lot 11 |

@@ -14,23 +14,35 @@ export function formatDuration(sec: DurationSec | null): string {
   return `${sign}${hours}:${String(minutes).padStart(2, '0')}`
 }
 
+/** Durée découpée pour la saisie en deux cases : heures et minutes, en texte. */
+export interface DurationParts {
+  hours: string
+  minutes: string
+}
+
 /**
- * Lit une durée saisie et renvoie des secondes, ou `null` si vide / invalide.
- * Formats acceptés : `1:05` (h:mm), `1h05`, `1h`, `65` (minutes).
+ * Durée → cases « h » et « min » (lot 10), arrondie à la minute comme l'affichage.
+ * `null` → deux cases vides ; `0` → « 0 » h « 00 » min.
  */
-export function parseDuration(input: string): DurationSec | null {
-  const value = input.trim().toLowerCase()
-  if (value === '') return null
+export function durationToParts(sec: DurationSec | null): DurationParts {
+  if (sec === null) return { hours: '', minutes: '' }
+  const totalMinutes = Math.round(Math.max(0, sec) / 60)
+  return {
+    hours: String(Math.floor(totalMinutes / 60)),
+    minutes: String(totalMinutes % 60).padStart(2, '0'),
+  }
+}
 
-  const minutesOnly = /^(\d+)$/.exec(value)
-  if (minutesOnly) return Number(minutesOnly[1]) * 60
-
-  const match = /^(\d+):(\d{2})$/.exec(value) ?? /^(\d+)\s*h\s*(\d{1,2})?$/.exec(value)
-  if (!match) return null
-  const hours = Number(match[1])
-  const minutes = match[2] === undefined ? 0 : Number(match[2])
-  if (minutes >= 60) return null
-  return (hours * 60 + minutes) * 60
+/**
+ * Cases « h » et « min » → secondes. Deux cases vides → `null` (non saisi) ;
+ * une case vide compte 0. Les minutes peuvent dépasser 59 : « 90 » min = 1:30.
+ * Tout caractère autre qu'un chiffre est ignoré.
+ */
+export function durationFromParts({ hours, minutes }: DurationParts): DurationSec | null {
+  const h = hours.replace(/\D/g, '')
+  const m = minutes.replace(/\D/g, '')
+  if (h === '' && m === '') return null
+  return (Number(h || 0) * 60 + Number(m || 0)) * 60
 }
 
 /** `null` si toutes les valeurs sont `null` (ou liste vide), sinon somme des non-`null`. */

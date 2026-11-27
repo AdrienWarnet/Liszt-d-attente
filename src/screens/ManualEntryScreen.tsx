@@ -1,16 +1,18 @@
 import { useState } from 'react'
+import { DurationFields } from '../components/DurationInput'
 import { CloseIcon } from '../components/icons'
 import { Screen } from '../components/Screen'
 import { useToast } from '../components/Toast'
 import { ui } from '../components/ui'
 import { addDays, formatDayLabel, today } from '../data/dates'
-import { formatDuration, parseDuration } from '../data/durations'
+import { durationFromParts, formatDuration } from '../data/durations'
 import { useActiveTasksGrouped, useManualEntries } from '../data/hooks'
 import { addManualEntry, deleteManualEntry } from '../data/sessions'
 import { labels } from '../labels'
 
 /** Jours proposés : les 14 derniers, aujourd'hui en premier (décision PO). */
 const DAYS_BACK = 14
+const EMPTY = { hours: '', minutes: '' }
 
 /** Ajout manuel d'une durée oubliée (proto `V.manuel`). */
 export function ManualEntryScreen() {
@@ -19,16 +21,16 @@ export function ManualEntryScreen() {
   const [days] = useState(() => Array.from({ length: DAYS_BACK }, (_, i) => addDays(today(), -i)))
   const [taskId, setTaskId] = useState('')
   const [day, setDay] = useState(days[0])
-  const [duration, setDuration] = useState('')
+  const [duration, setDuration] = useState(EMPTY)
   const toast = useToast()
 
   const add = async () => {
     if (!taskId) return toast(labels.manual.errChooseTask)
-    const sec = parseDuration(duration)
+    const sec = durationFromParts(duration)
     if (sec === null || sec <= 0) return toast(labels.manual.errDuration)
     await addManualEntry(taskId, day, sec)
     setTaskId('')
-    setDuration('')
+    setDuration(EMPTY)
     toast(labels.manual.added)
   }
 
@@ -73,17 +75,12 @@ export function ManualEntryScreen() {
         ))}
       </select>
 
-      <label htmlFor="manual-duration" className={ui.label}>
-        {labels.manual.duration}
-      </label>
-      <input
-        id="manual-duration"
-        inputMode="numeric"
-        className={ui.input}
-        placeholder={labels.manual.durationPlaceholder}
-        value={duration}
-        onChange={(e) => setDuration(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && add()}
+      <p className={ui.label}>{labels.manual.duration}</p>
+      <DurationFields
+        parts={duration}
+        label={labels.manual.duration}
+        onChange={setDuration}
+        onDone={add}
       />
 
       <button type="button" className={`${ui.primary} mt-4`} onClick={add}>

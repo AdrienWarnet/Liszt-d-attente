@@ -136,7 +136,10 @@ export const labels = {
   },
 
   duration: {
-    invalid: 'Durée non comprise : écris 45 ou 1:30',
+    hours: 'h',
+    minutes: 'min',
+    hoursOf: (label: string) => `${label}, heures`,
+    minutesOf: (label: string) => `${label}, minutes`,
   },
 
   week: {
@@ -246,11 +249,10 @@ export const labels = {
     chooseTask: 'Choisir une tâche',
     day: 'Jour',
     duration: 'Durée',
-    durationPlaceholder: 'ex. 45 ou 1:30',
     add: 'Ajouter',
     added: 'Ajout manuel enregistré',
     errChooseTask: 'Choisis une tâche',
-    errDuration: 'Indique une durée, par exemple 45 ou 1:30',
+    errDuration: 'Indique une durée, par exemple 0 h 45',
     recent: 'Derniers ajouts manuels',
     none: 'Aucun ajout manuel.',
     remove: (task: string) => `Supprimer l’ajout manuel ${task}`,
