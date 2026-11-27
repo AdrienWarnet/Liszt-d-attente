@@ -48,14 +48,18 @@ export interface BarFill {
   percent: number
   /** Valeur au-dessus de la référence (remplissage `ink`, constat neutre). */
   over: boolean
+  /** Part de la barre jusqu'à la référence, 0 à 100 (= `percent` sans dépassement). */
+  withinPercent: number
 }
 
 /** Barre « valeur / référence » du proto. */
 export function barFill(value: DurationSec | null, ref: DurationSec | null): BarFill {
-  if (value === null && ref === null) return { percent: 0, over: false }
+  if (value === null && ref === null) return { percent: 0, over: false, withinPercent: 0 }
   const v = value ?? 0
   const scale = ref || Math.max(v, ref ?? 0) || 1
-  return { percent: Math.min(100, (v / scale) * 100), over: ref !== null && v > ref }
+  const percent = Math.min(100, (v / scale) * 100)
+  const over = ref !== null && v > ref
+  return { percent, over, withinPercent: over ? ((ref ?? 0) / v) * 100 : percent }
 }
 
 // ---------- Budget ----------

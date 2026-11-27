@@ -60,12 +60,18 @@ describe('formatGap, isPlannedOverBudget, barFill', () => {
   })
 
   it('barre : vide sans données, pleine et « au-dessus » si la valeur dépasse', () => {
-    expect(barFill(null, null)).toEqual({ percent: 0, over: false })
-    expect(barFill(1800, 3600)).toEqual({ percent: 50, over: false })
-    expect(barFill(5400, 3600)).toEqual({ percent: 100, over: true })
-    expect(barFill(600, null)).toEqual({ percent: 100, over: false })
-    expect(barFill(null, 3600)).toEqual({ percent: 0, over: false })
-    expect(barFill(600, 0)).toEqual({ percent: 100, over: true })
+    expect(barFill(null, null)).toEqual({ percent: 0, over: false, withinPercent: 0 })
+    expect(barFill(1800, 3600)).toEqual({ percent: 50, over: false, withinPercent: 50 })
+    expect(barFill(600, null)).toEqual({ percent: 100, over: false, withinPercent: 100 })
+    expect(barFill(null, 3600)).toEqual({ percent: 0, over: false, withinPercent: 0 })
+    expect(barFill(600, 0)).toEqual({ percent: 100, over: true, withinPercent: 0 })
+  })
+
+  it('barre au-delà de la référence : part jusqu’à la référence, le reste au-delà (lot 11)', () => {
+    // 1:55 pour 1:30 de budget : 78 % jusqu'au budget, 22 % au-delà.
+    const fill = barFill(115 * 60, 90 * 60)
+    expect(fill).toMatchObject({ percent: 100, over: true })
+    expect(fill.withinPercent).toBeCloseTo(78.26, 1)
   })
 })
 

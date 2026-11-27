@@ -44,7 +44,7 @@ function topRounded(x: number, y: number, w: number, h: number, className: strin
 export function ColumnChart({ columns, selected, onSelect, kind }: ColumnChartProps) {
   const words = labels.report.chart
   const refWord = kind === 'budget' ? words.budgetLegend : words.plannedLegend
-  const beyondClass = kind === 'budget' ? 'fill-felt' : 'fill-ink'
+  const beyondClass = kind === 'budget' ? 'fill-felt/45' : 'fill-ink'
   const peak = Math.max(3600, ...columns.map((c) => Math.max(c.real ?? 0, c.reference ?? 0)))
   const hours = Math.ceil(peak / 3600)
   const step = hours > 6 ? 2 : 1
