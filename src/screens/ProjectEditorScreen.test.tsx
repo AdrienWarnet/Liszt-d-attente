@@ -173,3 +173,20 @@ describe('Archiver une section dans l’éditeur (lot 14)', () => {
     expect(await db.tasks.where('sectionId').equals(coda.id).count()).toBe(1)
   })
 })
+
+describe('Piano ou table dans l’éditeur (lot 16)', () => {
+  it('« Table » sur une section puis Enregistrer : la section passe sur table', async () => {
+    const p = await createProject({ name: 'Ballade' })
+    const s = await createSection(p.id, 'Analyse')
+    await createTask(s.id, 'Harmonies')
+    renderApp(`/projets/${p.id}/modifier`)
+    const group = await screen.findByRole('group', { name: labels.kind.chooseLabel('Analyse') })
+    expect(within(group).getByRole('button', { name: labels.kind.piano })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await userEvent.click(within(group).getByRole('button', { name: labels.kind.table }))
+    await userEvent.click(save())
+    await vi.waitFor(async () => expect((await db.sections.get(s.id))?.kind).toBe('table'))
+  })
+})

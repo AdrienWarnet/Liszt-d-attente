@@ -47,6 +47,7 @@ function ProjectCard({ p }: { p: ReportProject }) {
         {p.planned !== null
           ? words.plannedPct(p.plannedPct ?? 0) + (gap ? ` · ${gap}` : '')
           : words.noProjectPlan}
+        {p.realTable !== null && ` · ${labels.kind.tableShare(formatDuration(p.realTable))}`}
       </p>
 
       <details>
@@ -133,6 +134,14 @@ function Dashboard({ report }: { report: WeeklyReport }) {
         ]}
       />
       <Bar value={report.week.real} reference={report.week.budget} beyondIsGood />
+      {report.week.realTable !== null && (
+        <p className={`${ui.fact} mt-1.5`} data-testid="report-table">
+          {labels.kind.split(
+            formatDuration((report.week.real ?? 0) - report.week.realTable),
+            formatDuration(report.week.realTable),
+          )}
+        </p>
+      )}
       {/* Lot 11 : budget et réalisé seulement, sans phrase d'écart. */}
       {(report.week.budget === null || report.live) && (
         <p className={`${ui.fact} mt-1.5`}>

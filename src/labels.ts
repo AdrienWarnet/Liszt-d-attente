@@ -265,6 +265,16 @@ export const labels = {
     removeTask: (task: string) => `Retirer ${task} de la session`,
   },
 
+  // Lot 16 : travail au piano ou sur table (analyse de partition…), par section.
+  kind: {
+    piano: 'Piano',
+    table: 'Table',
+    chooseLabel: (section: string) => `Type de travail de ${section || 'la section'}`,
+    split: (piano: string, table: string) => `piano ${piano} · table ${table}`,
+    tableShare: (table: string) => `dont table ${table}`,
+    tableTag: 'sur table',
+  },
+
   // Lot 15 : « Mot du jour », un message à chaque ouverture de l'accueil.
   // Chaque message est une fonction de `WordParams` (src/data/dayWord.ts) ; ajouter ou
   // retirer une ligne suffit. Les mots d'Adrien sont dans `adrien` et `adrienDated`.

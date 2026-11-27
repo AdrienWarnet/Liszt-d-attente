@@ -42,7 +42,7 @@ Avant chaque ticket, lire : ce fichier, `docs/brief.md` (règles métier R1–R2
 | Table | Clé / index | Champs |
 |---|---|---|
 | `projects` | `id`, `deletedAt` | `name`, `startDate: string\|null`, `endDate: string\|null`, `deletedAt: number\|null`, `archivedAt?: number\|null` (lot 14, non indexé), `createdAt` |
-| `sections` | `id`, `projectId` | `projectId`, `name`, `progress: string\|null`, `order`, `archivedAt?: number\|null` (lot 14, non indexé), `createdAt` |
+| `sections` | `id`, `projectId` | `projectId`, `name`, `progress: string\|null`, `order`, `archivedAt?: number\|null` (lot 14, non indexé), `kind?: 'piano'\|'table'` (lot 16, absent = piano), `createdAt` |
 | `tasks` | `id`, `sectionId`, `projectId`, `status` | `sectionId`, `projectId` (dénormalisé), `label`, `status: 'active'\|'archived'`, `archivedAt: number\|null`, `createdAt` |
 | `sessions` | `id`, `day`, `endedAt` | `startedAt`, `endedAt: number\|null`, `day` (jour de démarrage) |
 | `sessionTasks` | `[sessionId+taskId]`, `sessionId`, `taskId` | `order`, `correctedDurationSec: number\|null` |
@@ -56,7 +56,7 @@ Avant chaque ticket, lire : ce fichier, `docs/brief.md` (règles métier R1–R2
 
 Règles de calcul de référence :
 - Temps d'une tâche dans une session = `correctedDurationSec` si non `null`, sinon somme de ses segments.
-- **Temps réel** (tâche, projet, jour, semaine) = temps des sessions (rattaché à `session.day`) + saisies a posteriori (`manualEntries.day`), **y compris** tâches archivées et projets supprimés.
+- **Temps réel** (tâche, projet, jour, semaine) = temps des sessions (rattaché à `session.day`) + saisies a posteriori (`manualEntries.day`), **y compris** tâches archivées et projets supprimés. Le temps des sections « table » (lot 16) compte dans le réel ; sa part s'affiche seulement sur l'Avancement de la semaine et dans le Bilan.
 - Un seul segment ouvert (`endedAt = null`) dans toute la base. Une seule session en cours à la fois.
 - Prévu initial d'une section = premier placement, figé ; prévu revu = placement courant.
 

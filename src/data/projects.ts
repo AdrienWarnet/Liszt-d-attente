@@ -1,7 +1,7 @@
 import { monotonicNow } from './clock'
 import { db } from './db'
 import { ValidationError } from './errors'
-import type { Day, Project, Section, Task, Timestamp } from './types'
+import type { Day, DurationSec, Project, Section, SectionKind, Task, Timestamp } from './types'
 
 // ---------- Couleurs de projet ----------
 
@@ -51,6 +51,34 @@ export async function archiveSection(id: string): Promise<void> {
 export async function reactivateSection(id: string): Promise<void> {
   if (!(await db.sections.get(id))) throw new ValidationError('notFound')
   await db.sections.update(id, { archivedAt: null })
+}
+
+// ---------- Piano ou table (lot 16) ----------
+
+/** Type d'une section ; absent (données d'avant le lot 16) = piano. */
+export const sectionKind = (s: { kind?: SectionKind }): SectionKind => s.kind ?? 'piano'
+
+/**
+ * Temps « table » parmi des entrées de temps réel (tâches des sections de type table).
+ * `null` s'il n'y en a pas.
+ */
+export async function tableRealSec(
+  entries: readonly { taskId: string; durationSec: DurationSec }[],
+): Promise<DurationSec | null> {
+  if (entries.length === 0) return null
+  const tasks = (await db.tasks.bulkGet([...new Set(entries.map((e) => e.taskId))])).filter(
+    (t): t is Task => !!t,
+  )
+  const sections = new Map(
+    (await db.sections.bulkGet([...new Set(tasks.map((t) => t.sectionId))]))
+      .filter((s): s is Section => !!s)
+      .map((s) => [s.id, s]),
+  )
+  const onTable = new Set(
+    tasks.filter((t) => sectionKind(sections.get(t.sectionId) ?? {}) === 'table').map((t) => t.id),
+  )
+  const table = entries.filter((e) => onTable.has(e.taskId))
+  return table.length > 0 ? table.reduce((sum, e) => sum + e.durationSec, 0) : null
 }
 
 // ---------- Validation ----------

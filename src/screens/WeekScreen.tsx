@@ -1,6 +1,7 @@
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Bar } from '../components/Bar'
 import { DurationInput } from '../components/DurationInput'
+import { KindSplit } from '../components/KindSplit'
 import { Remaining } from '../components/Remaining'
 import { Screen } from '../components/Screen'
 import { ui } from '../components/ui'
@@ -30,6 +31,7 @@ function ProgressPanel({ week }: { week: WeekOverview['week'] }) {
       <p className={`${ui.fact} mt-1.5`}>
         {rest ? <Remaining status={rest} /> : labels.week.enterBudget}
       </p>
+      <KindSplit real={week.real} table={week.realTable} />
     </div>
   )
 }
