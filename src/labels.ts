@@ -263,6 +263,13 @@ export const labels = {
     remaining: (rest: string) => `reste ${rest}`,
     overPlanned: (over: string) => `${over} au-dessus du prévu`,
     removeTask: (task: string) => `Retirer ${task} de la session`,
+    // Lot 17 : corriger un chrono pendant la session.
+    correctLabel: (task: string) => `Corriger le chrono de ${task}`,
+    correctTitle: (task: string) => `Corriger « ${task} »`,
+    correctHint: 'Indique le temps vraiment passé sur cette tâche pendant cette session.',
+    correctRunningHint: 'Le chrono continue ensuite à partir de cette durée.',
+    correctDuration: 'Temps passé',
+    corrected: 'Chrono corrigé',
   },
 
   // Lot 16 : travail au piano ou sur table (analyse de partition…), par section.
