@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
+import { WhatsNewVideo } from '../components/WhatsNew'
 import { ChevronIcon } from '../components/icons'
 import { Screen } from '../components/Screen'
 import { useNow } from '../components/useNow'
@@ -12,6 +14,7 @@ const row = 'flex min-h-14 items-center justify-between border-b border-line fon
 export function MoreScreen() {
   const lastAt = useLastExportAt()
   const now = useNow(60_000)
+  const [video, setVideo] = useState(false)
   return (
     <Screen title={labels.tabs.more}>
       <ul>
@@ -50,6 +53,19 @@ export function MoreScreen() {
           </Link>
         </li>
         <li>
+          <button
+            type="button"
+            className={`${row} w-full text-left`}
+            onClick={() => setVideo(true)}
+          >
+            {labels.whatsNew.moreRow}
+            <span className="flex items-center gap-1 font-normal text-muted">
+              {labels.whatsNew.moreHint}
+              <ChevronIcon />
+            </span>
+          </button>
+        </li>
+        <li>
           <ThemePicker />
         </li>
         <li className={row}>
@@ -59,6 +75,7 @@ export function MoreScreen() {
           </span>
         </li>
       </ul>
+      {video && <WhatsNewVideo onClose={() => setVideo(false)} />}
     </Screen>
   )
 }

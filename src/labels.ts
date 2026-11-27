@@ -45,6 +45,19 @@ export const labels = {
     save: 'Enregistrer',
   },
 
+  // Lot 19 : vidéo des nouveautés, proposée à la première ouverture après la mise à jour.
+  whatsNew: {
+    title: 'Nouveautés',
+    text: 'Liszt d’attente a de nouvelles fonctions. Tu veux voir la petite vidéo (40 secondes) ?',
+    watch: 'Voir la vidéo',
+    later: 'Plus tard',
+    laterToast: 'Tu la retrouveras dans Plus › Nouveautés.',
+    moreRow: 'Nouveautés',
+    moreHint: 'vidéo, 40 s',
+    video: 'Vidéo des nouveautés',
+    close: 'Fermer la vidéo',
+  },
+
   more: {
     backup: 'Sauvegarde',
     about: 'À propos',
