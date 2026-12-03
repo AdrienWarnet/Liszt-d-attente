@@ -103,16 +103,30 @@ Ordre conseillé (révisé le 07/11/2026) : epic 1, puis 2.1 → lot 1 → 2.2 �
 | Lot 19 | `lot-19-video-nouveautes` | Demande du PO : vidéo des nouveautés (40 s, démo de l'app avec les gestes) proposée à la première ouverture après la mise à jour : « Voir la vidéo » ou « Plus tard » (message : « Tu la retrouveras dans Plus › Nouveautés »). Ligne « Nouveautés » dans Plus. Vidéo dans l'app (fonctionne hors ligne). Choix retenu dans le navigateur (`piano.whatsNew`) ; à changer pour une prochaine vidéo. | CC | Fait | — |
 | — | — | Retours d'Adele : planning des sections peu clair ni pratique — le revoir ou l'abandonner. En attente d'une discussion PO + Adele. | — | En attente | — |
 
+## Checklist 7.3 (fin du MVP)
+| Point | Statut |
+|---|---|
+| App installable et hors ligne sur le téléphone d'Adele | Fait (1.6) |
+| Démo et usage réel par Adele | Fait (retours des 08/11 et 27/11, lots 6 à 19) |
+| H3, H4, libellés provisoires | Fait (03/12/2026) |
+| Première sauvegarde faite par Adele | Fait |
+| Fichier de sauvegarde rangé hors du téléphone | À faire |
+| Restauration testée (import sur un autre appareil, pas celui d'Adele) | À faire |
+| Aucun secret ni donnée personnelle dans le repo ; `docs/` à jour | Fait (vérifié le 03/12/2026) |
+| README testé par une autre personne | Abandonné (PO, 03/12/2026 : seul développeur) |
+| Bilan validé avec Adele (6.1 : H1, H2) | À faire |
+| Planning des sections : revoir ou abandonner | En attente (PO + Adele) |
+
 ## Hypothèses à vérifier
 | # | Hypothèse | Quand | Résultat |
 |---|---|---|---|
 | H1 | Format du bilan = tableau de bord du proto (mis à jour le 07/11/2026) | 6.1 | [ ] |
 | H2 | Projet supprimé affiché « (supprimé) » dans le bilan | 6.1 | [ ] |
-| H3 | Adele lance le chrono à chaque session | 7.3 | [ ] |
-| H4 | Une seule session en cours à la fois | 7.3 | [ ] |
+| H3 | Adele lance le chrono à chaque session | 7.3 | Confirmée (03/12/2026) |
+| H4 | Une seule session en cours à la fois | 7.3 | Confirmée (03/12/2026) |
 | H5 | Volume photos compatible avec le quota | 9.1 | Sans objet (epic 9 abandonnée) |
 | H6 | Note de cours = date + texte + projet facultatif | 10.1 | Sans objet (epic 10 abandonnée) |
-| — | Libellés provisoires du glossaire | 7.3 | [ ] |
+| — | Libellés provisoires du glossaire | 7.3 | Validés (03/12/2026) |
 
 ## Décisions
 | Date | Quoi | Pourquoi | Impact |
@@ -163,3 +177,4 @@ Ordre conseillé (révisé le 07/11/2026) : epic 1, puis 2.1 → lot 1 → 2.2 �
 | 27/11/2026 | Type de section `kind?: 'piano' | 'table'` ajouté sans changer la version Dexie (absent = piano) ; le temps table compte dans le réel et le budget | Choix PO ; pas de migration | Lot 16 |
 | 27/11/2026 | Ordre des tâches : champ `order?` non indexé sur `tasks` (sans changer la version Dexie) ; tâches sans rang (anciennes ou créées hors de l'éditeur) placées après, par date de création | Pas de migration | Lot 18 |
 | 03/12/2026 | Epics 9 (photos de cahier) et 10 (notes de cours) abandonnées | Pas un besoin (PO) | 9.1 à 10.3, H5, H6 |
+| 03/12/2026 | Une seule session en cours à la fois, conservé ; libellés du glossaire validés ; README testé par un tiers abandonné | Retours d'Adele relayés par le PO | 7.3, H3, H4 |

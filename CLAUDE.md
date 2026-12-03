@@ -63,7 +63,7 @@ Règles de calcul de référence :
 Toute la logique métier vit dans `src/data/` (fonctions pures + accès Dexie), testée. Les composants n'implémentent aucune règle de calcul.
 
 ## Glossaire — libellés affichés
-Les noms marqués *(provisoire)* sont à valider avec Adele : les centraliser dans `src/labels.ts` pour les changer en un endroit.
+Libellés validés avec Adele le 03/12/2026 (« Planning », « Prévu initial », « Prévu revu » : sort du planning en attente). Tous restent centralisés dans `src/labels.ts`.
 
 | Terme | Libellé affiché | Définition |
 |---|---|---|
@@ -73,17 +73,17 @@ Les noms marqués *(provisoire)* sont à valider avec Adele : les centraliser da
 | Avancement | Avancement | Texte libre par section. Pas de métrique. |
 | Session | Session | Moment de travail, tâches de un ou plusieurs projets. Rattachée au jour de démarrage. |
 | Chrono | Chrono | Temps mesuré sur une tâche ; une seule à la fois ; pause ; corrigeable. |
-| Saisie a posteriori | Ajout manuel *(provisoire)* | Durée oubliée : tâche + jour + durée. |
+| Saisie a posteriori | Ajout manuel | Durée oubliée : tâche + jour + durée. |
 | Budget | Budget | Temps libre estimé pour le piano, par jour. |
-| Temps réel | Temps réel *(provisoire)* | Chronos + ajouts manuels. |
+| Temps réel | Temps réel | Chronos + ajouts manuels. |
 | Temps prévu | Temps prévu | Par projet / semaine, et par tâche / jour. Facultatif. |
-| Planning macro | Planning *(provisoire)* | Placement des sections sur les semaines. |
-| Prévu initial | Prévu initial *(provisoire)* | Premier placement, figé. |
-| Prévu revu | Prévu revu *(provisoire)* | Placement modifié. |
+| Planning macro | Planning | Placement des sections sur les semaines. |
+| Prévu initial | Prévu initial | Premier placement, figé. |
+| Prévu revu | Prévu revu | Placement modifié. |
 | Bilan | Bilan | Tableau de bord prévu vs réel (chiffres clés, barres, graphiques, détail dépliable). |
-| Revue de semaine | Revue de semaine *(provisoire)* | Archiver, ajouter des tâches, mettre à jour l'avancement. |
+| Revue de semaine | Revue de semaine | Archiver, ajouter des tâches, mettre à jour l'avancement. |
 | Archivage | Archiver / Réactiver | Retrait réversible de la liste active. |
-| Mode concentration | Mode concentration *(provisoire)* | Chrono plein écran (P2). |
+| Mode concentration | Mode concentration | — | Abandonné (epic 8). |
 
 Ton de l'interface : sobre, tutoiement, aucun message culpabilisant. Pour Adele, travailler **plus** que son budget est une bonne nouvelle (lot 11) : réel au-delà du budget = « +1:20 sur le budget » en vert `felt`, barre verte ; en dessous, « Reste 0:40 », jamais en rouge ; le Bilan montre budget et réalisé sans phrase d'écart. Réel au-delà du **prévu** : constat neutre (`ink`). Jamais de popup ni de blocage. **Seule exception** : un temps **prévu** supérieur au budget (jour ou semaine) est signalé en rouge `over` avec « ▲ » et une phrase (R12).
 

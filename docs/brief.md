@@ -67,7 +67,7 @@ Utilisatrice unique : Adele, pianiste (cours avec Jenifer). Elle planifie son tr
 - H1. **HYPOTHÈSE MISE À JOUR (proto validé le 07/11/2026)** — Le format du bilan est celui du proto (`docs/design/proto-piano.html`, onglet Bilan et Bilan du projet), à confirmer avec Adele en démo (ticket 6.1).
   _Ancienne version : format du récap texte du bilan (ticket 6.1)._
 - H2. Temps d'un projet supprimé affiché dans le bilan hebdo sous son nom, suffixé « (supprimé) ».
-- H3. Adele lancera le chrono à chaque session (observé pendant la démo).
-- H4. Une seule session en cours à la fois.
+- H3. Adele lancera le chrono à chaque session (observé pendant la démo). Confirmée le 03/12/2026.
+- H4. Une seule session en cours à la fois. Confirmée le 03/12/2026.
 - H5. Volume de photos compatible avec le quota navigateur (epic 9). Sans objet : epic 9 abandonnée.
 - H6. Note de cours : date + texte, projet lié facultatif (epic 10). Sans objet : epic 10 abandonnée.
