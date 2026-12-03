@@ -71,12 +71,12 @@ Ordre conseillé (révisé le 07/11/2026) : epic 1, puis 2.1 → lot 1 → 2.2 �
 |---|---|---|---|---|---|
 | 8.1 | Mode concentration | Front | CC | 4.3 | Abandonné |
 | 8.2 | Rappel Ne pas déranger | Front | CC | 4.2, 8.1 | Abandonné |
-| 9.1 | Exemples de photos et volume | Décision | PO + Adele | — | À faire |
-| 9.2 | Fonctions données photos (schéma v2) | Donnée | CC | 9.1, 7.1 | À faire |
-| 9.3 | Prendre et consulter les photos | Front | CC | 9.2, 2.3 | À faire |
-| 10.1 | Valider le besoin notes de cours | Décision | PO + Adele | — | À faire |
-| 10.2 | Fonctions données notes de cours | Donnée | CC | 10.1, 7.1 | À faire |
-| 10.3 | Écran Notes de cours | Front | CC | 10.2, 2.3 | À faire |
+| 9.1 | Exemples de photos et volume | Décision | PO + Adele | — | Abandonné |
+| 9.2 | Fonctions données photos (schéma v2) | Donnée | CC | 9.1, 7.1 | Abandonné |
+| 9.3 | Prendre et consulter les photos | Front | CC | 9.2, 2.3 | Abandonné |
+| 10.1 | Valider le besoin notes de cours | Décision | PO + Adele | — | Abandonné |
+| 10.2 | Fonctions données notes de cours | Donnée | CC | 10.1, 7.1 | Abandonné |
+| 10.3 | Écran Notes de cours | Front | CC | 10.2, 2.3 | Abandonné |
 
 ## Lots après MVP
 | Lot | Branche | Contenu | Qui | Statut | Non commité |
@@ -110,8 +110,8 @@ Ordre conseillé (révisé le 07/11/2026) : epic 1, puis 2.1 → lot 1 → 2.2 �
 | H2 | Projet supprimé affiché « (supprimé) » dans le bilan | 6.1 | [ ] |
 | H3 | Adele lance le chrono à chaque session | 7.3 | [ ] |
 | H4 | Une seule session en cours à la fois | 7.3 | [ ] |
-| H5 | Volume photos compatible avec le quota | 9.1 | [ ] |
-| H6 | Note de cours = date + texte + projet facultatif | 10.1 | [ ] |
+| H5 | Volume photos compatible avec le quota | 9.1 | Sans objet (epic 9 abandonnée) |
+| H6 | Note de cours = date + texte + projet facultatif | 10.1 | Sans objet (epic 10 abandonnée) |
 | — | Libellés provisoires du glossaire | 7.3 | [ ] |
 
 ## Décisions
@@ -162,3 +162,4 @@ Ordre conseillé (révisé le 07/11/2026) : epic 1, puis 2.1 → lot 1 → 2.2 �
 | 27/11/2026 | « Mot du jour » : heure de la dernière ouverture et derniers messages gardés dans le navigateur (`localStorage`, clé `piano.dayWord`), pas dans la base ni les sauvegardes ; délai « déjà » 10 min et part des mots d'Adrien 1/5 réglables en tête du module | Préférence d'affichage sans valeur métier, comme le thème | Lot 15 |
 | 27/11/2026 | Type de section `kind?: 'piano' | 'table'` ajouté sans changer la version Dexie (absent = piano) ; le temps table compte dans le réel et le budget | Choix PO ; pas de migration | Lot 16 |
 | 27/11/2026 | Ordre des tâches : champ `order?` non indexé sur `tasks` (sans changer la version Dexie) ; tâches sans rang (anciennes ou créées hors de l'éditeur) placées après, par date de création | Pas de migration | Lot 18 |
+| 03/12/2026 | Epics 9 (photos de cahier) et 10 (notes de cours) abandonnées | Pas un besoin (PO) | 9.1 à 10.3, H5, H6 |

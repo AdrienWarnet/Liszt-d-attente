@@ -60,7 +60,7 @@ Utilisatrice unique : Adele, pianiste (cours avec Jenifer). Elle planifie son tr
 
 ## Priorisation
 - MVP : epics 1 à 7, puis démo à Adele après une semaine d'usage réel.
-- P2 : epics 8 à 10.
+- P2 : epics 8 à 10, abandonnées (epic 8 le 08/11/2026, epics 9 et 10 le 03/12/2026 : pas un besoin).
 - P3 (pas de ticket) : synchro multi-appareils (Supabase), lecture auto des photos (OCR/IA via serveur).
 
 ## Hypothèses non vérifiées
@@ -69,5 +69,5 @@ Utilisatrice unique : Adele, pianiste (cours avec Jenifer). Elle planifie son tr
 - H2. Temps d'un projet supprimé affiché dans le bilan hebdo sous son nom, suffixé « (supprimé) ».
 - H3. Adele lancera le chrono à chaque session (observé pendant la démo).
 - H4. Une seule session en cours à la fois.
-- H5. Volume de photos compatible avec le quota navigateur (epic 9).
-- H6. Note de cours : date + texte, projet lié facultatif (epic 10).
+- H5. Volume de photos compatible avec le quota navigateur (epic 9). Sans objet : epic 9 abandonnée.
+- H6. Note de cours : date + texte, projet lié facultatif (epic 10). Sans objet : epic 10 abandonnée.

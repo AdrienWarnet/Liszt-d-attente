@@ -84,8 +84,6 @@ Les noms marqués *(provisoire)* sont à valider avec Adele : les centraliser da
 | Revue de semaine | Revue de semaine *(provisoire)* | Archiver, ajouter des tâches, mettre à jour l'avancement. |
 | Archivage | Archiver / Réactiver | Retrait réversible de la liste active. |
 | Mode concentration | Mode concentration *(provisoire)* | Chrono plein écran (P2). |
-| Photo de cahier | Photo de cahier *(provisoire)* | Photo rattachée à un projet (P2). |
-| Note de cours | Note de cours *(provisoire)* | Notes après un cours avec Jenifer (P2). |
 
 Ton de l'interface : sobre, tutoiement, aucun message culpabilisant. Pour Adele, travailler **plus** que son budget est une bonne nouvelle (lot 11) : réel au-delà du budget = « +1:20 sur le budget » en vert `felt`, barre verte ; en dessous, « Reste 0:40 », jamais en rouge ; le Bilan montre budget et réalisé sans phrase d'écart. Réel au-delà du **prévu** : constat neutre (`ink`). Jamais de popup ni de blocage. **Seule exception** : un temps **prévu** supérieur au budget (jour ou semaine) est signalé en rouge `over` avec « ▲ » et une phrase (R12).
 
@@ -99,7 +97,7 @@ Ton de l'interface : sobre, tutoiement, aucun message culpabilisant. Pour Adele,
 - Zones tactiles ≥ 44 px même quand le proto dessine plus petit (ex. cases du planning).
 
 ## Hors périmètre (ne pas implémenter sans ticket)
-Authentification, multi-utilisateur, synchro multi-appareils, serveur, OCR / IA, enregistrement audio, commentaire de session, graphiques autres que ceux du bilan (SVG maison, pas de librairie), notifications push.
+Authentification, multi-utilisateur, synchro multi-appareils, serveur, OCR / IA, enregistrement audio, commentaire de session, photos de cahier et notes de cours (epics 9 et 10 abandonnées le 03/12/2026), graphiques autres que ceux du bilan (SVG maison, pas de librairie), notifications push.
 
 ## Façon de travailler sur un ticket
 1. Lire le ticket et ses dépendances dans `docs/suivi.md`. Si une dépendance n'est pas `Fait`, s'arrêter et le signaler.
@@ -144,4 +142,3 @@ Après validation du PO : ticket `Fait` dans `docs/suivi.md`, décision éventue
 ## Contraintes navigateur connues
 - Une web app ne peut pas activer Ne pas déranger : rappel affiché (P2, epic 8).
 - Données dans le navigateur : risque de perte → export / import JSON (epic 7) + `navigator.storage.persist()` (ticket 1.2).
-- Photos (P2) en Blob dans IndexedDB : compresser, surveiller `navigator.storage.estimate()`.
