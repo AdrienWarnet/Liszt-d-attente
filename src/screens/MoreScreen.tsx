@@ -53,6 +53,14 @@ export function MoreScreen() {
           </Link>
         </li>
         <li>
+          <Link to="/plus/retours" className={row}>
+            {labels.feedback.moreRow}
+            <span className="text-muted">
+              <ChevronIcon />
+            </span>
+          </Link>
+        </li>
+        <li>
           <button
             type="button"
             className={`${row} w-full text-left`}

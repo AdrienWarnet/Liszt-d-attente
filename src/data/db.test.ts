@@ -9,13 +9,14 @@ afterEach(async () => {
 })
 
 describe('PianoDB (fake-indexeddb)', () => {
-  it('s’ouvre en version 1 avec toutes les tables', async () => {
+  it('s’ouvre en version 2 avec toutes les tables (retours : lot 20)', async () => {
     testDb = new PianoDB('piano-test-open')
     await testDb.open()
-    expect(testDb.verno).toBe(1)
+    expect(testDb.verno).toBe(2)
     expect(testDb.tables.map((t) => t.name).sort()).toEqual(
       [
         'dailyBudgets',
+        'feedbacks',
         'manualEntries',
         'meta',
         'projectWeekPlans',
@@ -53,6 +54,7 @@ describe('PianoDB (fake-indexeddb)', () => {
       taskDayPlans: [['taskId', 'day'], 'day'],
       sectionPlacements: ['id', 'sectionId', ['sectionId', 'kind']],
       meta: ['key'],
+      feedbacks: ['id', 'createdAt'],
     })
   })
 

@@ -7,7 +7,7 @@ Avant chaque ticket, lire : ce fichier, `docs/brief.md` (règles métier R1–R2
 ## Stack (figée)
 - Vite + React + TypeScript (strict), Tailwind CSS.
 - PWA : `vite-plugin-pwa` (manifest, service worker, cache hors ligne, `registerType: 'autoUpdate'`).
-- Données : IndexedDB via Dexie + `dexie-react-hooks` (`useLiveQuery`). Aucun serveur, aucune API externe, aucun secret.
+- Données : IndexedDB via Dexie + `dexie-react-hooks` (`useLiveQuery`). Aucun serveur, aucune API externe, aucun secret. Seule exception (lot 20) : les retours d'Adele sont envoyés au Google Form du PO (réponses dans un Google Sheet privé, hors du dépôt).
 - Routage : `react-router` en **HashRouter** (compatible GitHub Pages).
 - Tests : Vitest + Testing Library + `fake-indexeddb` pour la couche donnée.
 - Qualité : ESLint + Prettier.
@@ -38,7 +38,7 @@ Avant chaque ticket, lire : ce fichier, `docs/brief.md` (règles métier R1–R2
 - Une section ou une tâche ne peut être supprimée (vraie suppression) que si aucun temps n'y est enregistré (lot 3) ; sinon on l'archive.
 - Toute écriture multi-tables passe par `db.transaction('rw', ...)`.
 
-## Modèle de données (Dexie, version 1)
+## Modèle de données (Dexie, version 2 : table `feedbacks` ajoutée au lot 20)
 | Table | Clé / index | Champs |
 |---|---|---|
 | `projects` | `id`, `deletedAt` | `name`, `startDate: string\|null`, `endDate: string\|null`, `deletedAt: number\|null`, `archivedAt?: number\|null` (lot 14, non indexé), `createdAt` |
@@ -53,6 +53,7 @@ Avant chaque ticket, lire : ce fichier, `docs/brief.md` (règles métier R1–R2
 | `taskDayPlans` | `[taskId+day]`, `day` | `durationSec: number\|null` (marquage « prévue » = la ligne existe) |
 | `sectionPlacements` | `id`, `sectionId`, `[sectionId+kind]` | `sectionId`, `weekStart`, `kind: 'initial'\|'revised'` |
 | `meta` | `key` | `value` (ex. `lastExportAt`) |
+| `feedbacks` | `id`, `createdAt` | `text`, `screen: 'session'\|'week'\|'projects'\|'report'\|'more'\|'other'\|null`, `kind: 'idea'\|'problem'\|'other'\|null`, `createdAt`, `sentAt: number\|null` (`null` = en attente d'envoi) — lot 20, incluse dans la sauvegarde |
 
 Règles de calcul de référence :
 - Temps d'une tâche dans une session = `correctedDurationSec` si non `null`, sinon somme de ses segments.

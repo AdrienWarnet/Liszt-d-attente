@@ -557,6 +557,33 @@ export const labels = {
     fileInput: 'Choisir le fichier de sauvegarde',
   },
 
+  feedback: {
+    moreRow: 'Faire un retour',
+    title: 'Faire un retour',
+    intro:
+      'Une idée, un souci ? Écris-le ici, il arrive directement à Adrien. Sans réseau, il partira tout seul plus tard.',
+    textLabel: 'Ton retour',
+    placeholder: 'Ce que tu aimerais changer, ce qui ne marche pas…',
+    screenLabel: 'Écran concerné',
+    kindLabel: 'Type',
+    optional: 'facultatif',
+    screens: {
+      session: 'Session',
+      week: 'Semaine',
+      projects: 'Projets',
+      report: 'Bilan',
+      more: 'Plus',
+      other: 'Autre',
+    },
+    kinds: { idea: 'Idée', problem: 'Problème', other: 'Autre' },
+    send: 'Envoyer',
+    sent: 'Retour envoyé, merci !',
+    queued: 'Il partira dès que tu auras du réseau',
+    history: 'Mes retours',
+    empty: 'Aucun retour pour l’instant.',
+    sentOn: (date: string) => `Envoyé le ${date}`,
+    pending: 'En attente d’envoi',
+  },
   errors: {
     nameRequired: 'Donne un nom au projet.',
     endBeforeStart: 'La date de fin doit être après la date de début.',

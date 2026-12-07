@@ -14,6 +14,8 @@ export default defineConfig({
   base,
   define: {
     __APP_VERSION__: JSON.stringify(version),
+    // Lot 20 : date du build, envoyée avec chaque retour pour savoir quelle version Adele avait.
+    __APP_BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')),
   },
   plugins: [
     react(),
