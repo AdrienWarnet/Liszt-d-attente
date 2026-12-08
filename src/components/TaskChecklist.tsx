@@ -1,4 +1,5 @@
 import type { ActiveTasksGroup } from '../data/projects'
+import { ProjectGroupHeader } from './ProjectGroupHeader'
 
 interface TaskChecklistProps {
   groups: readonly ActiveTasksGroup[]
@@ -22,12 +23,12 @@ export function TaskChecklist({
 }: TaskChecklistProps) {
   return (
     <>
-      {groups.map(({ project, sections }) => (
+      {groups.map(({ project, color, sections }) => (
         <div
           key={project.id}
           hidden={sections.every((s) => s.tasks.every((t) => exclude?.has(t.id)))}
         >
-          <div className="mt-4 mb-0.5 text-sm font-bold">{project.name}</div>
+          <ProjectGroupHeader project={project} color={color} />
           {sections
             .map(({ section, tasks }) => ({
               section,

@@ -89,7 +89,7 @@ export function BackupScreen() {
       </button>
       <button
         type="button"
-        className={`${ui.secondary} mt-2.5`}
+        className={`${ui.ghost} mt-2.5 w-full`}
         onClick={() => input.current?.click()}
       >
         {labels.backup.restore}

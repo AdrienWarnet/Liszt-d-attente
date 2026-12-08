@@ -35,16 +35,18 @@ async function endedSession() {
   return { t }
 }
 
+/** Jour et heure d'une session, affichés en deux styles (lot 21). */
+const when = (day: string, time: string) => (_: string, el: Element | null) =>
+  el?.getAttribute('data-slot') === 'when' && el.textContent === labels.history.when(day, time)
+
 describe('Historique et correction (4.5)', () => {
   it('accessible depuis Plus ; corriger 3:10 en 0:40 met à jour la session et le temps réel', async () => {
     await endedSession()
     renderApp('/plus')
     await userEvent.click(await screen.findByRole('link', { name: labels.history.link }))
-    const card = (await screen.findByText(labels.history.when('lun. 9', '18:30'))).closest(
-      'details',
-    )!
+    const card = (await screen.findByText(when('lun. 9', '18:30'))).closest('details')!
     expect(card).toHaveTextContent('3:10')
-    await userEvent.click(within(card).getByText(labels.history.when('lun. 9', '18:30')))
+    await userEvent.click(within(card).getByText(when('lun. 9', '18:30')))
     const input = within(card).getByLabelText(labels.history.correctLabel('m. 23-30'))
     expect(input).toHaveValue('3:10')
     await userEvent.click(input)
@@ -71,7 +73,7 @@ describe('Historique et correction (4.5)', () => {
     renderApp('/sessions')
     expect(await screen.findByText(labels.history.inProgress)).toBeInTheDocument()
     const titles = screen.getAllByText(/^(lun|dim)\. \d/).map((e) => e.textContent)
-    expect(titles).toEqual([labels.history.when('lun. 9', '18:30'), 'dim. 8'])
+    expect(titles).toEqual(['lun. 9', 'dim. 8'])
     expect(screen.getByText(labels.history.manualTag)).toBeInTheDocument()
     expect(screen.getAllByLabelText(/^Durée de/)).toHaveLength(1)
   })
@@ -79,10 +81,8 @@ describe('Historique et correction (4.5)', () => {
   it('vider la case ou y taper des lettres ne corrige rien', async () => {
     await endedSession()
     renderApp('/sessions')
-    const card = (await screen.findByText(labels.history.when('lun. 9', '18:30'))).closest(
-      'details',
-    )!
-    await userEvent.click(within(card).getByText(labels.history.when('lun. 9', '18:30')))
+    const card = (await screen.findByText(when('lun. 9', '18:30'))).closest('details')!
+    await userEvent.click(within(card).getByText(when('lun. 9', '18:30')))
     const input = within(card).getByLabelText(labels.history.correctLabel('m. 23-30'))
     await userEvent.click(input)
     await userEvent.clear(input)

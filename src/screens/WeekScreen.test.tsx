@@ -109,14 +109,18 @@ describe('Onglet Semaine', () => {
     await db.dailyBudgets.put({ day: '2026-11-09', durationSec: 3600 })
     await db.taskDayPlans.put({ taskId: t.id, day: '2026-11-09', durationSec: null })
     renderApp('/semaine')
-    const row = await screen.findByRole('button', { name: labels.week.dayDetail('lun. 9 nov.') })
+    // Jour courant : point vert (comme le clavier des jours) et « aujourd’hui » dans le nom du bouton.
+    const row = await screen.findByRole('button', {
+      name: labels.week.dayDetail('lun. 9 nov.', true),
+    })
     await vi.waitFor(() => expect(row).toHaveTextContent('Réel 1:20 · 1 tâche'))
-    expect(row).toHaveTextContent(labels.week.today)
+    expect(within(row).getByTestId('today-dot')).toHaveClass('bg-felt')
+    expect(screen.getAllByTestId('today-dot')).toHaveLength(1)
     expect(row.querySelector('[data-over]')).toHaveClass('bg-felt') // lot 11 : barre verte
     expect(document.querySelector('.text-over, .bg-over, .bg-over-soft, .bg-ink')).toBeNull()
     // Lot 9 : Avancement et ligne du jour disent ce qui reste, ou le dépassement (constat neutre).
     expect(screen.getAllByText('+0:20 sur le budget')[0]).toHaveClass('text-felt')
-    expect(row).toHaveTextContent('Réel 1:20 · 1 tâche · +0:20 sur le budget')
+    expect(row).toHaveTextContent('Réel 1:20 · 1 tâche+0:20 sur le budget')
     expect(within(row).queryByText(/tâches/)).toBeNull()
   })
 
@@ -148,7 +152,9 @@ describe('Temps prévu par projet', () => {
   it('projet sans saisie « — », absent du total ; pas de phrase si total null', async () => {
     await setup()
     renderApp('/semaine')
-    expect(await screen.findByLabelText(labels.week.plannedOf('Ballade'))).toHaveValue('')
+    const input = await screen.findByLabelText(labels.week.plannedOf('Ballade'))
+    expect(input).toHaveValue('')
+    expect(input.parentElement!.querySelector('i')).toBeNull() // sans prévu : piste vide, pas de barre pleine
     expect(total()).toHaveTextContent('—')
     expect(screen.queryByText(/(sous|au-dessus|pile).* de la semaine$/)).toBeNull()
     await typePlanned('Ballade', '400')
@@ -186,7 +192,7 @@ describe('Temps prévu par projet', () => {
 })
 
 describe('Reste sur le budget (lot 9)', () => {
-  it('Avancement « Reste 1:30 » et ligne du jour « reste 0:30 »', async () => {
+  it('Avancement « Reste 1:30 » et ligne du jour « Reste 0:30 » sous la barre', async () => {
     const p = await createProject({ name: 'Ballade' })
     const s = await createSection(p.id, 'Page 1')
     const t = await createTask(s.id, 'Lignes')
@@ -195,12 +201,15 @@ describe('Reste sur le budget (lot 9)', () => {
     await addManualEntry(t.id, '2026-11-09', 1800)
     renderApp('/semaine')
     expect(await screen.findByText('Reste 1:30')).toBeInTheDocument()
-    const row = await screen.findByRole('button', { name: labels.week.dayDetail('lun. 9 nov.') })
-    await vi.waitFor(() => expect(row).toHaveTextContent('Réel 0:30 · reste 0:30'))
+    const row = await screen.findByRole('button', {
+      name: labels.week.dayDetail('lun. 9 nov.', true),
+    })
+    await vi.waitFor(() => expect(within(row).getByText('Reste 0:30')).toBeInTheDocument())
+    expect(row).toHaveTextContent('Réel 0:30')
     const tuesday = screen.getByRole('button', { name: labels.week.dayDetail('mar. 10 nov.') })
-    expect(tuesday).toHaveTextContent('Réel — · reste 1:00')
+    expect(tuesday).toHaveTextContent('Réel —Reste 1:00')
     const wednesday = screen.getByRole('button', { name: labels.week.dayDetail('mer. 11 nov.') })
-    expect(wednesday).not.toHaveTextContent('reste')
+    expect(wednesday).not.toHaveTextContent('Reste')
   })
 })
 

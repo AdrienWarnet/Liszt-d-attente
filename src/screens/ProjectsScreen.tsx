@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { Screen } from '../components/Screen'
-import { ui } from '../components/ui'
+import { projectBg, ui } from '../components/ui'
 import { formatDayMonth } from '../data/dates'
 import { useProjects } from '../data/hooks'
 import type { Project } from '../data/types'
@@ -26,13 +26,15 @@ export function ProjectsScreen() {
     <Screen title={labels.tabs.projects}>
       {all?.length === 0 && <p className={`${ui.fact} mb-4`}>{labels.projects.empty}</p>}
 
-      {projects?.map(({ project, activeTaskCount }) => (
-        <Link
-          key={project.id}
-          to={`/projets/${project.id}`}
-          className="mb-2.5 block rounded-2xl border border-line px-4 py-3.5"
-        >
-          <strong className="block text-[17px]">{project.name}</strong>
+      {projects?.map(({ project, color, activeTaskCount }) => (
+        <Link key={project.id} to={`/projets/${project.id}`} className={ui.cardLink}>
+          <strong className="flex items-center gap-2 text-[17px]">
+            <i
+              className={`size-2.5 shrink-0 rounded-[3px] ${projectBg[color]}`}
+              aria-hidden="true"
+            />
+            {project.name}
+          </strong>
           <span className={ui.crumb}>{projectLine(project, activeTaskCount)}</span>
         </Link>
       ))}
@@ -48,13 +50,19 @@ export function ProjectsScreen() {
       {archived.length > 0 && (
         <section aria-label={labels.projects.archiveHeading}>
           <p className={ui.label}>{labels.projects.archiveHeading}</p>
-          {archived.map(({ project, activeTaskCount }) => (
+          {archived.map(({ project, color, activeTaskCount }) => (
             <Link
               key={project.id}
               to={`/projets/${project.id}`}
-              className="mb-2.5 block rounded-2xl border border-dashed border-line px-4 py-3 text-muted"
+              className={`${ui.cardLink} text-muted opacity-70`}
             >
-              <strong className="block text-[15px]">{project.name}</strong>
+              <strong className="flex items-center gap-2 text-[15px]">
+                <i
+                  className={`size-2.5 shrink-0 rounded-[3px] ${projectBg[color]}`}
+                  aria-hidden="true"
+                />
+                {project.name}
+              </strong>
               <span className={ui.crumb}>{projectLine(project, activeTaskCount)}</span>
             </Link>
           ))}

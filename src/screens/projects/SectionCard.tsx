@@ -4,15 +4,26 @@ import { createTask, sectionKind, updateSection, type SectionWithTasks } from '.
 import type { Section } from '../../data/types'
 import { labels } from '../../labels'
 
-/** Zone « Avancement » : enregistrée à la sortie du champ ; vidée → null. */
-export function ProgressField({ section, placeholder }: { section: Section; placeholder: string }) {
+/**
+ * Zone « Avancement » : enregistrée à la sortie du champ ; vidée → null. `titled` affiche un
+ * petit titre au-dessus, pour ne pas confondre un avancement rempli avec une tâche.
+ */
+export function ProgressField({
+  section,
+  placeholder,
+  titled = false,
+}: {
+  section: Section
+  placeholder: string
+  titled?: boolean
+}) {
   const [draft, setDraft] = useState<string | null>(null)
-  return (
+  const field = (
     <textarea
       rows={1}
       aria-label={labels.projects.progressLabel(section.name)}
       placeholder={placeholder}
-      className={`${ui.input} my-2 min-h-11 resize-y text-sm`}
+      className={`${ui.input} ${titled ? 'mt-1 mb-2' : 'my-2'} field-sizing-content min-h-11 resize-none text-sm`}
       value={draft ?? section.progress ?? ''}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={async () => {
@@ -22,6 +33,15 @@ export function ProgressField({ section, placeholder }: { section: Section; plac
         setDraft(null)
       }}
     />
+  )
+  if (!titled) return field
+  return (
+    <>
+      <p className={`${ui.crumb} mt-2`} aria-hidden="true">
+        {labels.planning.progress}
+      </p>
+      {field}
+    </>
   )
 }
 
@@ -70,7 +90,7 @@ export function SectionCard({ data, footer }: { data: SectionWithTasks; footer?:
           {labels.kind.tableTag}
         </span>
       )}
-      <ProgressField section={section} placeholder={labels.projects.progressPlaceholder} />
+      <ProgressField section={section} placeholder={labels.planning.progressPlaceholder} titled />
       <ul>
         {activeTasks.map((task) => (
           <li key={task.id} className="flex min-h-11 items-center border-t border-line text-sm">

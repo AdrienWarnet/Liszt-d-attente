@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ProjectGroupHeader } from '../components/ProjectGroupHeader'
 import { Screen } from '../components/Screen'
 import { useToast } from '../components/Toast'
 import { ui } from '../components/ui'
@@ -37,13 +38,17 @@ export function ReviewScreen() {
     <Screen title={labels.review.title} subtitle={labels.review.subtitle} back="/projets">
       {groups?.length === 0 && <p className={ui.fact}>{labels.review.empty}</p>}
 
-      {groups?.map(({ project, sections }) => (
+      {groups?.map(({ project, color, sections }) => (
         <section key={project.id} aria-label={project.name}>
-          <h2 className="mt-4 mb-0.5 text-sm font-bold">{project.name}</h2>
+          <ProjectGroupHeader project={project} color={color} />
           {sections.map(({ section, tasks }) => (
             <div key={section.id}>
-              <p className="mt-2 text-xs text-muted">{section.name}</p>
-              <ProgressField section={section} placeholder={labels.projects.progressPlaceholder} />
+              <p className="mt-5 text-[13px] font-semibold">{section.name}</p>
+              <ProgressField
+                section={section}
+                placeholder={labels.planning.progressPlaceholder}
+                titled
+              />
               {tasks.map((task) => (
                 <label
                   key={task.id}
@@ -68,14 +73,17 @@ export function ReviewScreen() {
       ))}
 
       <p className={`${ui.fact} mt-3`}>{labels.review.hint}</p>
-      <button
-        type="button"
-        className={`${ui.primary} mt-3`}
-        disabled={selected.size === 0}
-        onClick={archiveSelection}
-      >
-        {labels.review.archiveSelection(selected.size)}
-      </button>
+      {/* Pied toujours visible : on archive sans redescendre en bas de la liste. */}
+      <div className="sticky -bottom-6 -mx-5 mt-3 -mb-6 border-t border-line bg-screen px-5 pt-3 pb-6">
+        <button
+          type="button"
+          className={ui.primary}
+          disabled={selected.size === 0}
+          onClick={archiveSelection}
+        >
+          {labels.review.archiveSelection(selected.size)}
+        </button>
+      </div>
     </Screen>
   )
 }

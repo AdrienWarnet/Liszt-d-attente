@@ -74,6 +74,13 @@ describe('Écran Bilan hebdo (6.4)', () => {
     const chart = await screen.findByRole('region', { name: labels.report.byDay })
     expect(within(chart).getByText('mar. 10 nov.')).toBeInTheDocument()
     expect(chart).not.toHaveTextContent(/au-dessus|sous le budget/)
+    // Lot 21 : « — » pour les 5 jours sans budget ni réel ; jour non sélectionné : seule la
+    // référence s'estompe, le réel reste plein.
+    const empties = chart.querySelectorAll('[data-empty]')
+    expect(empties).toHaveLength(5)
+    expect(empties[0]).toHaveTextContent(labels.emptyValue)
+    expect(chart.querySelectorAll('[data-reference].opacity-45')).toHaveLength(1)
+    expect(chart.querySelector('.opacity-45 .fill-felt')).toBeNull()
     await userEvent.click(within(chart).getByRole('button', { name: 'lun. 9 nov.' }))
     expect(within(chart).getByRole('button', { name: 'lun. 9 nov.' })).toHaveAttribute(
       'aria-pressed',
@@ -94,8 +101,9 @@ describe('Écran Bilan hebdo (6.4)', () => {
     expect(ballade).toHaveTextContent('3:00 / 4:00 prévu')
     expect(ballade).toHaveTextContent(labels.report.plannedPct(75))
     expect(sonate).toHaveTextContent(labels.day.deleted)
-    expect(sonate).toHaveTextContent(labels.report.noProjectPlan)
-    expect(within(sonate).queryByRole('link', { name: labels.report.projectReport })).toBeNull()
+    expect(sonate).toHaveTextContent(labels.report.noPlannedShort.trim())
+    expect(sonate).not.toHaveTextContent(/Aucun temps prévu/) // pas de phrase redondante
+    expect(within(sonate).queryByRole('link')).toBeNull()
     const tasks = within(ballade).getByText(labels.report.seeTasks(2)).closest('details')!
     expect(tasks).not.toHaveAttribute('open')
     await userEvent.click(within(ballade).getByText(labels.report.seeTasks(2)))
@@ -131,9 +139,9 @@ describe('Écran Bilan hebdo (6.4)', () => {
     renderApp('/bilan')
     const planning = await screen.findByRole('region', { name: labels.report.planningOfWeek })
     expect(planning).toHaveTextContent(`Passages${labels.report.inInitial}`)
-    expect(screen.getByRole('link', { name: labels.report.projectReport })).toHaveAttribute(
-      'href',
-      `/projets/${ballade.id}/bilan`,
-    )
+    // La ligne nom + temps du projet ouvre son bilan.
+    const link = screen.getByRole('link', { name: labels.report.projectReport('Ballade') })
+    expect(link).toHaveAttribute('href', `/projets/${ballade.id}/bilan`)
+    expect(link).toHaveTextContent('3:00 / 4:00 prévu')
   })
 })

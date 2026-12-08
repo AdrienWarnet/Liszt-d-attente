@@ -42,20 +42,22 @@ describe('Ajout manuel (4.6)', () => {
     expect(await getRealTime({ days: ['2026-11-10'] })).toBeNull()
   })
 
-  it('sans tâche ou avec une durée vide ou 0 : rien n’est ajouté, message', async () => {
+  it('sans tâche ou avec une durée vide ou 0 : « Ajouter » reste grisé, rien n’est ajouté', async () => {
     renderApp('/ajout-manuel')
-    await userEvent.click(await screen.findByRole('button', { name: labels.manual.add }))
-    expect(await screen.findByRole('status')).toHaveTextContent(labels.manual.errChooseTask)
+    const add = await screen.findByRole('button', { name: labels.manual.add })
+    expect(add).toBeDisabled()
     const [task] = await db.tasks.toArray()
     await vi.waitFor(() =>
       expect(screen.getByRole('option', { name: 'Clementi › Sonatine' })).toBeInTheDocument(),
     )
     await userEvent.selectOptions(screen.getByLabelText(labels.manual.task), task.id)
-    await userEvent.click(screen.getByRole('button', { name: labels.manual.add }))
-    expect(await screen.findByText(labels.manual.errDuration)).toBeInTheDocument()
+    expect(add).toBeDisabled()
     await userEvent.type(screen.getByLabelText(labels.manual.duration), '0')
-    await userEvent.click(screen.getByRole('button', { name: labels.manual.add }))
+    expect(add).toBeDisabled()
+    await userEvent.type(screen.getByLabelText(labels.manual.duration), '{Enter}')
     expect(await db.manualEntries.count()).toBe(0)
+    await userEvent.type(screen.getByLabelText(labels.manual.duration), '5')
+    expect(add).toBeEnabled()
   })
 
   it('14 jours proposés, d’aujourd’hui à 13 jours en arrière', async () => {

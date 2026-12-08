@@ -21,7 +21,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {message && (
         <div
           role="status"
-          className="fixed bottom-[calc(env(safe-area-inset-bottom)+90px)] left-1/2 z-30 -translate-x-1/2 rounded-xl bg-ink px-4 py-2.5 text-[13px] whitespace-nowrap text-screen"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+90px)] left-1/2 z-30 w-max max-w-[calc(100%-2.5rem)] -translate-x-1/2 rounded-xl bg-ink px-4 py-2.5 text-center text-[13px] text-balance text-screen"
         >
           {message}
         </div>

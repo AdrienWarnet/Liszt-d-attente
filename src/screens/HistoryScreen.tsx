@@ -1,4 +1,5 @@
 import { DurationInput } from '../components/DurationInput'
+import { ChevronIcon } from '../components/icons'
 import { Screen } from '../components/Screen'
 import { useToast } from '../components/Toast'
 import { ui } from '../components/ui'
@@ -9,18 +10,32 @@ import { useHistory } from '../data/hooks'
 import { correctSessionTaskDuration, type SessionSummary } from '../data/sessions'
 import { labels } from '../labels'
 
-const tag = 'ml-1.5 rounded-full bg-felt-soft px-[7px] py-0.5 text-[11px] font-bold text-felt'
+const tag = 'ml-1.5 rounded-full px-[7px] py-0.5 text-[11px] font-bold'
+
+/** « mar. 8 · 7:40 » : le jour en gras, l'heure de début discrète (la durée seule reste en gras). */
+function When({ day, startedAt }: { day: string; startedAt: number }) {
+  return (
+    <span data-slot="when">
+      <span className="font-semibold">{formatDayShort(day)}</span>
+      <span className="text-muted tabular-nums"> · {formatTimeOfDay(startedAt)}</span>
+    </span>
+  )
+}
 
 function SessionCard({ summary }: { summary: SessionSummary }) {
   const toast = useToast()
   const { session } = summary
   return (
-    <details className={ui.card}>
+    <details className={`group ${ui.card}`}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3">
-        <strong>
-          {labels.history.when(formatDayShort(session.day), formatTimeOfDay(session.startedAt))}
-        </strong>
-        <span className="font-semibold tabular-nums">{formatDuration(summary.totalSec)}</span>
+        <When day={session.day} startedAt={session.startedAt} />
+        <span className="flex items-center gap-1.5">
+          <span className="font-bold tabular-nums">{formatDuration(summary.totalSec)}</span>
+          {/* Chevron : montre que la session se déplie (correction des durées). */}
+          <span className="text-muted transition-transform group-open:rotate-90">
+            <ChevronIcon />
+          </span>
+        </span>
       </summary>
       {summary.tasks.map(({ task, section, project, durationSec, corrected }) => (
         <div
@@ -70,13 +85,10 @@ export function HistoryScreen() {
       )}
       {history?.current && (
         <div className={ui.card}>
-          <strong>
-            {labels.history.when(
-              formatDayShort(history.current.session.day),
-              formatTimeOfDay(history.current.session.startedAt),
-            )}
-          </strong>
-          <span className={tag}>{labels.history.inProgress}</span>
+          <div className="flex min-h-11 items-center">
+            <When day={history.current.session.day} startedAt={history.current.session.startedAt} />
+            <span className={`${tag} bg-felt-soft text-felt`}>{labels.history.inProgress}</span>
+          </div>
         </div>
       )}
       {history?.items.map((item) =>
@@ -84,13 +96,16 @@ export function HistoryScreen() {
           <SessionCard key={item.summary.session.id} summary={item.summary} />
         ) : (
           <div key={item.entry.id} className={ui.card}>
-            <div className="flex items-center justify-between gap-3 py-1">
-              <strong>{formatDayShort(item.day)}</strong>
-              <span className={ui.crumb}>{labels.history.manualTag}</span>
-            </div>
-            <div className="flex items-center justify-between gap-3 py-1">
-              <span>{item.context.task.label}</span>
-              <span className="font-semibold tabular-nums">
+            <div className="flex min-h-11 items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="font-semibold">{formatDayShort(item.day)}</span>
+                <span className={`${tag} border border-line text-muted`}>
+                  {labels.history.manualTag}
+                </span>
+                <div className={`${ui.crumb} mt-0.5`}>{item.context.task.label}</div>
+              </div>
+              {/* Aligné sur la durée des sessions (place du chevron réservée). */}
+              <span className="mr-[26px] font-bold tabular-nums">
                 {formatDuration(item.entry.durationSec)}
               </span>
             </div>

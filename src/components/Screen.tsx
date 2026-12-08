@@ -28,13 +28,14 @@ export function Screen({ title, subtitle, back, onBack, hideBanner, children }: 
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 items-end gap-2.5 px-5 pt-[calc(env(safe-area-inset-top)+1rem)] pb-2.5">
+      <header className="flex shrink-0 items-start gap-2.5 px-5 pt-[calc(env(safe-area-inset-top)+1rem)] pb-2.5">
+        {/* Bouton (44 px) centré sur la 1re ligne du titre (35 px) : -mt-1, avec ou sans sous-titre. */}
         {back !== undefined && (
           <button
             type="button"
             onClick={goBack}
             aria-label={labels.common.back}
-            className="-ml-2.5 grid size-11 shrink-0 place-items-center rounded-full"
+            className="-mt-1 -ml-2.5 grid size-11 shrink-0 place-items-center rounded-full transition-colors active:bg-felt-soft"
           >
             <BackIcon />
           </button>

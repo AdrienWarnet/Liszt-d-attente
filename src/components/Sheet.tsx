@@ -65,7 +65,7 @@ export function Sheet({
             <CloseIcon />
           </button>
         </header>
-        <div className="min-h-0 overflow-y-auto px-5 pb-2">{children}</div>
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-2">{children}</div>
         <footer className="flex gap-2.5 px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
           <button type="button" onClick={onClose} className={`${ui.ghost} flex-1`}>
             {cancelLabel}

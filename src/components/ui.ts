@@ -2,15 +2,20 @@
 
 export const ui = {
   primary:
-    'w-full rounded-[14px] bg-ink p-[15px] font-bold text-screen disabled:cursor-default disabled:opacity-35',
+    'w-full rounded-[14px] bg-ink p-[15px] font-bold text-screen transition-opacity active:opacity-80 disabled:cursor-default disabled:bg-line disabled:text-muted disabled:opacity-100',
   secondary:
-    'w-full rounded-[14px] border-[1.5px] border-dashed border-line p-[14px] font-semibold text-muted',
-  ghost: 'rounded-[14px] border border-line p-[15px] font-bold',
+    'w-full rounded-[14px] border-[1.5px] border-dashed border-line p-[14px] font-semibold text-muted transition-colors active:bg-felt-soft',
+  ghost:
+    'rounded-[14px] border border-line p-[15px] font-bold transition-colors active:bg-felt-soft',
   link: 'min-h-11 py-2.5 text-left text-sm font-semibold text-felt',
-  chip: 'min-h-11 rounded-full border border-line px-3.5 text-[13px] font-semibold',
+  chip: 'min-h-11 rounded-full border border-line px-3.5 text-[13px] font-semibold transition-colors active:bg-felt-soft',
   chipDanger:
     'min-h-11 rounded-full border border-current px-3.5 text-[13px] font-semibold text-danger',
+  // `card` sert surtout à des blocs non cliquables : pas d'effet au toucher ici.
   card: 'mb-3 rounded-2xl border border-line px-4 py-3',
+  /** Carte cliquable (lien vers un projet) : retour visuel au toucher. */
+  cardLink:
+    'mb-2.5 block rounded-2xl border border-line px-4 py-3.5 transition-colors active:bg-felt-soft',
   panel: 'mb-3 rounded-2xl border border-line px-3.5 pt-3.5 pb-2.5',
   input: 'w-full rounded-[10px] border border-line bg-screen px-3 py-2.5',
   label: 'mt-[18px] mb-1.5 block text-[13px] font-semibold text-muted',

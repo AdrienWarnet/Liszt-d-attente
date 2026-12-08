@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Bar } from '../components/Bar'
 import { ColumnChart } from '../components/ColumnChart'
+import { ChevronIcon } from '../components/icons'
 import { Screen } from '../components/Screen'
 import { Tiles } from '../components/Tiles'
 import { ui } from '../components/ui'
@@ -24,31 +25,58 @@ function ProjectCard({ p }: { p: ReportProject }) {
     p.real !== null && p.planned !== null && p.real > p.planned
       ? formatGap(p.real, p.planned, 'planned')
       : null
-  return (
-    <div
-      className="flex flex-col gap-1.5 border-t border-line pt-3.5 pb-1"
-      data-testid="report-project"
-    >
-      <div className="flex items-baseline justify-between gap-2.5">
-        <span className="min-w-0 text-[15px]">
-          <i className={swatch} style={colorVar(p.color)} aria-hidden="true" />
+  const tableShare =
+    p.realTable !== null ? labels.kind.tableShare(formatDuration(p.realTable)) : null
+  const head = (
+    <>
+      <span className="flex min-w-0 items-center text-[15px]">
+        <i className={`${swatch} shrink-0`} style={colorVar(p.color)} aria-hidden="true" />
+        <span className="min-w-0">
           <b>{p.project.name}</b>
           {p.deleted && <span className="text-muted"> {labels.day.deleted}</span>}
         </span>
-        <span className="whitespace-nowrap tabular-nums">
-          <strong className="text-xl">{formatDuration(p.real)}</strong>
-          <small className="text-xs text-muted">
-            {p.planned !== null ? words.ofPlanned(formatDuration(p.planned)) : words.noPlannedShort}
-          </small>
-        </span>
-      </div>
+        {!p.deleted && (
+          <span className="shrink-0 text-muted">
+            <ChevronIcon />
+          </span>
+        )}
+      </span>
+      <span className="whitespace-nowrap tabular-nums">
+        <strong className="text-xl">{formatDuration(p.real)}</strong>
+        <small className="text-xs text-muted">
+          {p.planned !== null ? words.ofPlanned(formatDuration(p.planned)) : words.noPlannedShort}
+        </small>
+      </span>
+    </>
+  )
+  const headClass = 'flex min-h-11 items-center justify-between gap-2.5'
+  return (
+    <div
+      className="flex flex-col gap-1.5 border-t border-line pt-2 pb-1"
+      data-testid="report-project"
+    >
+      {p.deleted ? (
+        <div className={headClass}>{head}</div>
+      ) : (
+        <Link
+          to={`/projets/${p.project.id}/bilan`}
+          className={headClass}
+          aria-label={words.projectReport(p.project.name)}
+        >
+          {head}
+        </Link>
+      )}
       {p.planned !== null && <Bar value={p.real} reference={p.planned} />}
-      <p className={ui.fact}>
-        {p.planned !== null
-          ? words.plannedPct(p.plannedPct ?? 0) + (gap ? ` · ${gap}` : '')
-          : words.noProjectPlan}
-        {p.realTable !== null && ` · ${labels.kind.tableShare(formatDuration(p.realTable))}`}
-      </p>
+      {/* Sans prévu, « / pas de prévu » suffit : seule la part « table » reste affichée. */}
+      {(p.planned !== null || tableShare) && (
+        <p className={ui.fact}>
+          {p.planned !== null
+            ? words.plannedPct(p.plannedPct ?? 0) + (gap ? ` · ${gap}` : '')
+            : null}
+          {p.planned !== null && tableShare && ' · '}
+          {tableShare}
+        </p>
+      )}
 
       <details>
         <summary className="flex min-h-11 cursor-pointer items-center text-[13px] font-semibold text-felt">
@@ -96,12 +124,6 @@ function ProjectCard({ p }: { p: ReportProject }) {
           )),
         )}
       </details>
-
-      {!p.deleted && (
-        <Link to={`/projets/${p.project.id}/bilan`} className={`${ui.link} block`}>
-          {words.projectReport}
-        </Link>
-      )}
     </div>
   )
 }

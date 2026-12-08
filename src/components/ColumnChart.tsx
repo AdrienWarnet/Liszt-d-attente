@@ -21,9 +21,10 @@ interface ColumnChartProps {
 // Géométrie du proto (`colChart`) : viewBox 340 × 150.
 const W = 340
 const H = 150
-const LEFT = 26
+// LEFT et TOP élargis (lot 21) : libellés en 12px sans rognage (« 10h », valeur au sommet).
+const LEFT = 30
 const BASE = 128
-const TOP = 12
+const TOP = 16
 
 /** Colonne à coins hauts arrondis. */
 function topRounded(x: number, y: number, w: number, h: number, className: string) {
@@ -58,7 +59,7 @@ export function ColumnChart({ columns, selected, onSelect, kind }: ColumnChartPr
     grid.push(
       <g key={h}>
         <line className="stroke-line" x1={LEFT} x2={W} y1={y(h * 3600)} y2={y(h * 3600)} />
-        <text className="fill-muted text-[10px]" x={LEFT - 6} y={y(h * 3600) + 3} textAnchor="end">
+        <text className="fill-muted text-[12px]" x={LEFT - 6} y={y(h * 3600) + 3} textAnchor="end">
           {words.hours(h)}
         </text>
       </g>,
@@ -105,35 +106,47 @@ export function ColumnChart({ columns, selected, onSelect, kind }: ColumnChartPr
           const on = i === selected
           return (
             <g key={i} data-selected={on || undefined}>
-              <g className={on ? '' : 'opacity-45'}>
-                {b !== null &&
-                  b > 0 &&
-                  topRounded(
+              {/* Jour non sélectionné : seule la référence s'estompe, le réel reste plein. */}
+              {b !== null && b > 0 && (
+                <g className={on ? '' : 'opacity-45'} data-reference>
+                  {topRounded(
                     x,
                     y(b),
                     bw,
                     BASE - y(b),
                     'fill-felt-soft stroke-felt [stroke-dasharray:3_2]',
                   )}
-                {r > 0 &&
-                  (b !== null && r > b ? (
-                    <>
-                      <rect
-                        className="fill-felt"
-                        x={x}
-                        y={y(inBudget)}
-                        width={bw}
-                        height={BASE - y(inBudget)}
-                      />
-                      {topRounded(x, y(r), bw, Math.max(0, y(inBudget) - y(r) - 2), beyondClass)}
-                    </>
-                  ) : (
-                    topRounded(x, y(inBudget), bw, BASE - y(inBudget), 'fill-felt')
-                  ))}
-              </g>
+                </g>
+              )}
+              {r > 0 &&
+                (b !== null && r > b ? (
+                  <>
+                    <rect
+                      className="fill-felt"
+                      x={x}
+                      y={y(inBudget)}
+                      width={bw}
+                      height={BASE - y(inBudget)}
+                    />
+                    {topRounded(x, y(r), bw, Math.max(0, y(inBudget) - y(r) - 2), beyondClass)}
+                  </>
+                ) : (
+                  topRounded(x, y(inBudget), bw, BASE - y(inBudget), 'fill-felt')
+                ))}
+              {c.real === null && c.reference === null && (
+                <text
+                  className="fill-muted text-[12px]"
+                  x={x + bw / 2}
+                  y={BASE - 4}
+                  textAnchor="middle"
+                  data-empty
+                >
+                  {labels.emptyValue}
+                </text>
+              )}
               {on && c.real !== null && (
                 <text
-                  className="fill-ink text-[10px] font-bold"
+                  className="fill-ink text-[12px] font-bold"
                   x={x + bw / 2}
                   y={y(Math.max(r, b ?? 0)) - 5}
                   textAnchor="middle"
@@ -142,7 +155,7 @@ export function ColumnChart({ columns, selected, onSelect, kind }: ColumnChartPr
                 </text>
               )}
               <text
-                className={`text-[10px] ${on ? 'fill-ink font-bold' : 'fill-muted'}`}
+                className={`text-[12px] ${on ? 'fill-ink font-bold' : 'fill-muted'}`}
                 x={x + bw / 2}
                 y={H - 6}
                 textAnchor="middle"

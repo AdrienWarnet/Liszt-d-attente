@@ -65,7 +65,8 @@ describe('Écran Planning (5.2)', () => {
     await screen.findByRole('button', { name: labels.planning.cell('Passages', W3, true) })
     expect(initial(W1, true)).toBeInTheDocument()
     expect(revised(W1, false)).toBeInTheDocument()
-    expect(screen.getByText(labels.planning.changed)).toBeInTheDocument()
+    // « modifié » porte sur le planning : sous le nom de la section, dans la grille.
+    expect(screen.getByText(labels.planning.changed).closest('table')).not.toBeNull()
   })
 
   it('les cases du prévu initial ne réagissent pas au toucher', async () => {
@@ -77,6 +78,24 @@ describe('Écran Planning (5.2)', () => {
     await userEvent.click(initial(W2, false))
     expect(initial(W2, false)).toBeInTheDocument()
     expect(revised(W2, false)).toBeInTheDocument()
+    // Fine bande non cliquable : remplie si placée, transparente sinon.
+    expect(initial(W1, true)).toHaveClass('h-2', 'bg-muted/60')
+    expect(initial(W2, false)).toHaveClass('h-2', 'bg-transparent')
+  })
+
+  it('à l’ouverture, la semaine en cours est centrée dans la grille', async () => {
+    const original = Element.prototype.scrollIntoView
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    try {
+      await open()
+      await vi.waitFor(() =>
+        expect(scroll).toHaveBeenCalledWith({ inline: 'center', block: 'nearest' }),
+      )
+      expect(scroll.mock.contexts[0]).toHaveTextContent('9 nov')
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
   })
 
   it('semaine courante en vert ; avancement modifiable sous la grille', async () => {

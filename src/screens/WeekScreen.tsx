@@ -1,6 +1,7 @@
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Bar } from '../components/Bar'
 import { DurationInput } from '../components/DurationInput'
+import { ChevronIcon } from '../components/icons'
 import { KindSplit } from '../components/KindSplit'
 import { Remaining } from '../components/Remaining'
 import { Screen } from '../components/Screen'
@@ -50,26 +51,31 @@ function DailyBudgets({ overview, ws }: { overview: WeekOverview; ws: WeekStart 
             <button
               type="button"
               className="flex min-h-11 min-w-0 flex-1 flex-col gap-[5px] text-left"
-              aria-label={labels.week.dayDetail(formatDayLabel(d.day))}
+              aria-label={labels.week.dayDetail(formatDayLabel(d.day), d.isToday)}
               onClick={() => navigate(`/semaine/jour/${d.day}`, { state: { from: ws } })}
             >
-              <span className="flex justify-between gap-2 text-sm font-semibold">
-                <span>
+              <span className="flex items-center justify-between gap-2 text-sm font-semibold">
+                <span className="flex items-center gap-1.5">
                   {formatDayShort(d.day)}
-                  {d.isToday && <span className="text-xs text-felt"> · {labels.week.today}</span>}
-                </span>
-                <small className="font-medium text-muted tabular-nums">
-                  {labels.week.dayLine(formatDuration(d.real), d.plannedTaskCount)}
-                  {d.budget !== null && (
-                    <>
-                      {' · '}
-                      <Remaining status={formatRemaining(d.real, d.budget, false)!} />
-                    </>
+                  {/* Même repère que le clavier des jours ; « aujourd’hui » est dans le nom du bouton. */}
+                  {d.isToday && (
+                    <span
+                      className="size-1.5 rounded-full bg-felt"
+                      data-testid="today-dot"
+                      aria-hidden="true"
+                    />
                   )}
-                </small>
+                </span>
+                <span className="text-muted">
+                  <ChevronIcon />
+                </span>
               </span>
               <span className="w-full">
                 <Bar value={d.real} reference={d.budget} beyondIsGood />
+              </span>
+              <span className="flex justify-between gap-2 text-xs text-muted tabular-nums">
+                <span>{labels.week.dayLine(formatDuration(d.real), d.plannedTaskCount)}</span>
+                {d.budget !== null && <Remaining status={formatRemaining(d.real, d.budget)!} />}
               </span>
             </button>
             <DurationInput

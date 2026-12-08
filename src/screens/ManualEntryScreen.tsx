@@ -22,10 +22,12 @@ export function ManualEntryScreen() {
   const [day, setDay] = useState(days[0])
   const [duration, setDuration] = useState('')
   const toast = useToast()
+  const sec = durationFromDigits(duration)
+  // Bouton grisé tant que le formulaire est incomplet ; les messages restent en filet de sécurité.
+  const ready = taskId !== '' && sec !== null && sec > 0
 
   const add = async () => {
     if (!taskId) return toast(labels.manual.errChooseTask)
-    const sec = durationFromDigits(duration)
     if (sec === null || sec <= 0) return toast(labels.manual.errDuration)
     await addManualEntry(taskId, day, sec)
     setTaskId('')
@@ -79,14 +81,15 @@ export function ManualEntryScreen() {
       </label>
       <DurationField
         id="manual-duration"
-        className={`${ui.input} tabular-nums`}
+        className="w-full rounded-[10px] bg-felt-soft px-3 py-2.5 text-right text-lg font-bold text-felt tabular-nums placeholder:text-felt/60"
         label={labels.manual.duration}
         digits={duration}
         onChange={setDuration}
         onDone={add}
       />
+      <p className={ui.fact}>{labels.manual.durationHint}</p>
 
-      <button type="button" className={`${ui.primary} mt-4`} onClick={add}>
+      <button type="button" className={`${ui.primary} mt-4`} disabled={!ready} onClick={add}>
         {labels.manual.add}
       </button>
 

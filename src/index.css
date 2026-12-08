@@ -84,6 +84,11 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Pas d'attente du double-tap zoom : le toucher répond tout de suite. */
+html {
+  touch-action: manipulation;
+}
+
 /* Dans la couche « base » : la classe `outline-none` (feuilles modales) peut l'annuler. */
 @layer base {
   :focus-visible {

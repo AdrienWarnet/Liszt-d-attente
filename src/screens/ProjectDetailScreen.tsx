@@ -67,21 +67,6 @@ export function ProjectDetailScreen() {
         <Link to={`/projets/${project.id}/bilan`} className={chip}>
           {labels.projects.report}
         </Link>
-        {!archived && (
-          <button
-            type="button"
-            className={chip}
-            onClick={async () => {
-              await archiveProject(project.id)
-              toast(labels.projects.projectArchived)
-            }}
-          >
-            {labels.projects.archiveProject}
-          </button>
-        )}
-        <button type="button" className={ui.chipDanger} onClick={() => setConfirmDelete(true)}>
-          {labels.projects.delete}
-        </button>
       </div>
 
       {archived && (
@@ -89,7 +74,7 @@ export function ProjectDetailScreen() {
           <p className={`${ui.fact} mb-2`}>{labels.projects.archivedBanner}</p>
           <button
             type="button"
-            className={`${ui.secondary} w-full`}
+            className={`${ui.ghost} w-full`}
             onClick={async () => {
               await reactivateProject(project.id)
               toast(labels.projects.projectReactivated)
@@ -149,6 +134,25 @@ export function ProjectDetailScreen() {
           ))}
         </section>
       )}
+
+      {/* Actions rares en bas de page, loin du pouce : archiver, supprimer. */}
+      <div className="mt-6 flex flex-wrap gap-2">
+        {!archived && (
+          <button
+            type="button"
+            className={chip}
+            onClick={async () => {
+              await archiveProject(project.id)
+              toast(labels.projects.projectArchived)
+            }}
+          >
+            {labels.projects.archiveProject}
+          </button>
+        )}
+        <button type="button" className={ui.chipDanger} onClick={() => setConfirmDelete(true)}>
+          {labels.projects.delete}
+        </button>
+      </div>
 
       <Sheet
         open={confirmDelete}

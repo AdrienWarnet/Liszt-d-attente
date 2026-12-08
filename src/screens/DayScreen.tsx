@@ -156,7 +156,22 @@ export function DayScreen() {
         </div>
       )}
 
-      <p className={ui.label}>{labels.day.plannedTasks}</p>
+      {/* Titre et total prévu sur la même ligne ; prévu > budget : seul cas en rouge (R12). */}
+      <div className="mt-[18px] mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
+        <p className="text-[13px] font-semibold text-muted">{labels.day.plannedTasks}</p>
+        {overview && (overview.planned !== null || plannedGap) && (
+          <p className="text-right text-xs text-muted tabular-nums" data-testid="day-facts">
+            {overview.planned !== null && labels.day.planned(formatDuration(overview.planned))}
+            {overview.planned !== null && plannedGap && ' · '}
+            {plannedGap &&
+              (overview.plannedOverBudget ? (
+                <span className="font-bold text-over">▲ {plannedGap}</span>
+              ) : (
+                plannedGap
+              ))}
+          </p>
+        )}
+      </div>
       {plan?.length === 0 && <p className={ui.fact}>{labels.day.noPlannedTasks}</p>}
       {plan?.map((group) => (
         <div key={group.project.id}>
@@ -195,20 +210,6 @@ export function DayScreen() {
       <button type="button" className={`${ui.link} block`} onClick={() => setPlanning(true)}>
         {labels.day.planTasks}
       </button>
-
-      {/* Prévu du jour face au budget : seul cas en rouge (R12). */}
-      {overview && (overview.planned !== null || plannedGap) && (
-        <p className={ui.fact} data-testid="day-facts">
-          {overview.planned !== null && labels.day.planned(formatDuration(overview.planned))}
-          {overview.planned !== null && plannedGap && ' · '}
-          {plannedGap &&
-            (overview.plannedOverBudget ? (
-              <span className="font-bold text-over">▲ {plannedGap}</span>
-            ) : (
-              plannedGap
-            ))}
-        </p>
-      )}
 
       {/* Lot 7 : tâches travaillées ce jour sans être prévues (statut recalculé à chaque affichage). */}
       {dayTasks && dayTasks.unplanned.length > 0 && (

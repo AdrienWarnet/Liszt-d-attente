@@ -1,5 +1,5 @@
 import { Bar } from '../../components/Bar'
-import { DurationInput, durationBox } from '../../components/DurationInput'
+import { DurationInput } from '../../components/DurationInput'
 import { ui } from '../../components/ui'
 import { formatDuration } from '../../data/durations'
 import type { WeekStart } from '../../data/types'
@@ -27,7 +27,12 @@ export function PlannedByProject({ overview, ws }: { overview: WeekOverview; ws:
                   {labels.week.projectReal(formatDuration(real))}
                 </small>
               </span>
-              <Bar value={real} reference={planned} />
+              {/* Sans prévu, pas de barre pleine trompeuse : piste vide (comme le Bilan masque la sienne). */}
+              {planned === null ? (
+                <div className="h-2 rounded bg-line" aria-hidden="true" />
+              ) : (
+                <Bar value={real} reference={planned} />
+              )}
             </div>
             <DurationInput
               value={planned}
@@ -38,17 +43,13 @@ export function PlannedByProject({ overview, ws }: { overview: WeekOverview; ws:
         ))}
 
         <div className="flex items-center gap-2.5 border-t border-line py-2.5">
-          <div className="flex min-w-0 flex-1 justify-between gap-2 text-sm font-semibold">
-            <span>{labels.week.plannedTotal}</span>
-            <small className="font-medium text-muted tabular-nums">
-              {labels.week.weekBudgetSmall(formatDuration(week.budget))}
-            </small>
-          </div>
+          <span className="min-w-0 flex-1 text-sm font-semibold">{labels.week.plannedTotal}</span>
+          {/* Chiffre calculé : sans fond, pour ne pas ressembler aux champs modifiables. */}
           <span
             data-testid="planned-total"
             data-over={plannedOverBudget || undefined}
-            className={`${durationBox} ${
-              plannedOverBudget ? 'bg-over-soft text-over ring-[1.5px] ring-over ring-inset' : ''
+            className={`w-[76px] shrink-0 rounded-[10px] px-2.5 py-2.5 text-right font-bold tabular-nums ${
+              plannedOverBudget ? 'text-over ring-[1.5px] ring-over ring-inset' : ''
             }`}
           >
             {formatDuration(plannedTotal)}

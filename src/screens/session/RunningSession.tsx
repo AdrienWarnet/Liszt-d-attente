@@ -148,11 +148,22 @@ export function RunningSession({ session, onAddTasks }: Props) {
                     </div>
                   )}
                 </div>
+                {/* ✕ avant la durée : le bouton ▶ reste toujours au bord droit, sous le pouce. */}
+                {!line.hasTime && (
+                  <button
+                    type="button"
+                    className={ui.iconButton}
+                    aria-label={labels.session.removeTask(task.label)}
+                    onClick={() => removeTaskFromSession(session.id, task.id)}
+                  >
+                    <CloseIcon />
+                  </button>
+                )}
                 <button
                   type="button"
                   aria-label={labels.session.correctLabel(task.label)}
                   onClick={() => setCorrecting(task.id)}
-                  className={`min-h-11 rounded-lg px-1 font-semibold tabular-nums underline decoration-line decoration-dotted underline-offset-4 ${running ? 'text-felt' : 'text-muted'}`}
+                  className={`min-h-11 rounded-lg px-1 font-semibold tabular-nums underline decoration-muted/50 decoration-dotted underline-offset-[6px] ${running ? 'text-felt' : 'text-muted'}`}
                 >
                   {formatClock(durationSec)}
                 </button>
@@ -168,16 +179,6 @@ export function RunningSession({ session, onAddTasks }: Props) {
                 >
                   {running ? <PauseIcon /> : <PlayIcon />}
                 </button>
-                {!line.hasTime && (
-                  <button
-                    type="button"
-                    className={ui.iconButton}
-                    aria-label={labels.session.removeTask(task.label)}
-                    onClick={() => removeTaskFromSession(session.id, task.id)}
-                  >
-                    <CloseIcon />
-                  </button>
-                )}
               </div>
             )
           })}
