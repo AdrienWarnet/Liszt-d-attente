@@ -258,16 +258,19 @@ export function ReorderList<S extends ReorderSection>({
       }}
     >
       <p className={`${ui.fact} mb-2`}>{labels.editor.reorderHint}</p>
-      <SortableContext
-        items={sections.map((s) => sid(s.key))}
-        strategy={verticalListSortingStrategy}
-      >
-        {sections.map((s, i) => (
-          <SortableSection key={s.key} section={s} index={i}>
-            <TaskList section={s} />
-          </SortableSection>
-        ))}
-      </SortableContext>
+      {/* Pas de sélection de texte quand on maintient une poignée. */}
+      <div className="select-none">
+        <SortableContext
+          items={sections.map((s) => sid(s.key))}
+          strategy={verticalListSortingStrategy}
+        >
+          {sections.map((s, i) => (
+            <SortableSection key={s.key} section={s} index={i}>
+              <TaskList section={s} />
+            </SortableSection>
+          ))}
+        </SortableContext>
+      </div>
       <DragOverlay>
         {active !== null && (
           <div className="flex min-h-11 items-center gap-2 rounded-xl border border-line bg-screen px-3 text-sm font-semibold shadow-lg">
