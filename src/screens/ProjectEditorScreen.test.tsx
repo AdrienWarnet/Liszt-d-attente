@@ -53,6 +53,19 @@ describe('Créer un projet avec ses sections et tâches (lot 5)', () => {
     )
   })
 
+  it('lot 22 : après l’ajout d’une tâche, corriger la précédente ne renvoie pas le curseur sur la nouvelle', async () => {
+    renderApp('/projets/nouveau')
+    const first = await screen.findByLabelText(labels.editor.taskLabel('', 1))
+    await userEvent.type(first, 'm. 1-8{Enter}')
+    const second = screen.getByLabelText(labels.editor.taskLabel('', 2))
+    expect(second).toHaveFocus()
+
+    await userEvent.type(first, ' lent')
+    expect(first).toHaveValue('m. 1-8 lent')
+    expect(first).toHaveFocus()
+    expect(second).toHaveValue('')
+  })
+
   it('section sans nom avec des tâches : message, rien n’est créé ; fin avant début : erreur sous le champ', async () => {
     renderApp('/projets/nouveau')
     await userEvent.type(await screen.findByLabelText(labels.projects.name), 'X')

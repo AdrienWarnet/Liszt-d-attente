@@ -62,6 +62,49 @@ describe('Démarrer une session (4.2)', () => {
     expect(await db.sessions.count()).toBe(1)
   })
 
+  it('lot 22 : « Tout cocher » coche les tâches prévues aujourd’hui, puis « Tout décocher »', async () => {
+    const { a, b } = await setup()
+    await db.taskDayPlans.bulkPut([
+      { taskId: a.id, day: '2026-11-09', durationSec: 3600 },
+      { taskId: b.id, day: '2026-11-09', durationSec: null },
+    ])
+    renderApp('/')
+    await startAndOpen()
+    const all = await within(sheet()).findByRole('button', {
+      name: labels.session.checkAllPlanned,
+    })
+    await userEvent.click(all)
+    expect(within(sheet()).getByRole('checkbox', { name: /^m\. 23-30/ })).toBeChecked()
+    expect(within(sheet()).getByRole('checkbox', { name: /^m\. 45-52/ })).toBeChecked()
+    expect(within(sheet()).getByRole('checkbox', { name: 'Sonatine' })).not.toBeChecked()
+    await userEvent.click(
+      within(sheet()).getByRole('button', { name: labels.session.uncheckAllPlanned }),
+    )
+    expect(within(sheet()).getByRole('checkbox', { name: /^m\. 23-30/ })).not.toBeChecked()
+    await userEvent.click(
+      within(sheet()).getByRole('button', { name: labels.session.checkAllPlanned }),
+    )
+    await userEvent.click(
+      within(sheet()).getByRole('button', { name: labels.session.addToSession }),
+    )
+    await vi.waitFor(async () => expect(await db.sessionTasks.count()).toBe(2))
+  })
+
+  it('lot 22 : les autres tâches sont repliées par projet, avec le nombre de tâches et de cochées', async () => {
+    await setup()
+    renderApp('/')
+    await startAndOpen()
+    const sonatine = await within(sheet()).findByRole('checkbox', { name: 'Sonatine' })
+    const group = sonatine.closest('details')!
+    expect(group).not.toHaveAttribute('open')
+    const summary = within(group).getByText('Déchiffrage').closest('summary')!
+    expect(summary).toHaveTextContent('1 tâche')
+    await userEvent.click(summary)
+    expect(group).toHaveAttribute('open')
+    await userEvent.click(sonatine)
+    expect(summary).toHaveTextContent('1 cochée · 1 tâche')
+  })
+
   it('cocher des tâches les ajoute à la session, groupées par projet', async () => {
     await setup()
     renderApp('/')

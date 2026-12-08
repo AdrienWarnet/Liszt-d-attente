@@ -59,9 +59,12 @@ describe('Écran Bilan hebdo (6.4)', () => {
   it('tuiles budget et réel sans phrase d’écart (lot 11), aucun « 0:00 » non saisi, aucun rouge', async () => {
     await setup()
     renderApp('/bilan')
-    expect(await screen.findByText(labels.report.plannedProjects)).toBeInTheDocument()
+    expect(
+      await screen.findByText(labels.report.real, { selector: 'span.block' }),
+    ).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/au-dessus du budget|sous le budget|sur le budget/)
-    expect(screen.getByText(labels.report.plannedProjects).nextSibling).toHaveTextContent('4:00')
+    // Lot 22 : plus de tuile « Prévu projets ».
+    expect(screen.queryByText('Prévu projets')).toBeNull()
     expect(
       screen.getByText(labels.report.budget, { selector: 'span.block' }).nextSibling,
     ).toHaveTextContent('2:30')

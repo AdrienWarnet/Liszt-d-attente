@@ -50,6 +50,18 @@ function SheetContent({
   const [label, setLabel] = useState('')
   const toast = useToast()
   const plannedIds = new Set(planned.map((p) => p.task.id))
+  // Lot 22 : tâches prévues encore cochables (celles déjà dans la session sont figées).
+  const plannedFree = planned.map((p) => p.task.id).filter((id) => !inSession.has(id))
+  const allPlannedChecked = plannedFree.length > 0 && plannedFree.every((id) => checked.has(id))
+  const toggleAllPlanned = () =>
+    setChecked((prev) => {
+      const next = new Set(prev)
+      for (const id of plannedFree) {
+        if (allPlannedChecked) next.delete(id)
+        else next.add(id)
+      }
+      return next
+    })
 
   const toggle = (id: string) =>
     setChecked((prev) => {
@@ -101,7 +113,20 @@ function SheetContent({
     >
       {planned.length > 0 && (
         <div>
-          <div className="mt-4 mb-0.5 text-sm font-bold">{labels.session.plannedToday}</div>
+          <div className="mt-2 flex min-h-11 items-center justify-between gap-3">
+            <span className="text-sm font-bold">{labels.session.plannedToday}</span>
+            {plannedFree.length > 0 && (
+              <button
+                type="button"
+                className="-mr-2 min-h-11 rounded-full px-3 text-sm font-semibold text-felt active:bg-felt-soft"
+                onClick={toggleAllPlanned}
+              >
+                {allPlannedChecked
+                  ? labels.session.uncheckAllPlanned
+                  : labels.session.checkAllPlanned}
+              </button>
+            )}
+          </div>
           {planned.map((p) =>
             check(p.task.id, p.task.label, `${p.project.name} › ${p.section.name}`),
           )}

@@ -130,7 +130,6 @@ function Dashboard({ report }: { report: WeeklyReport }) {
             value: formatDuration(report.week.real),
           },
           { label: words.budget, value: formatDuration(report.week.budget) },
-          { label: words.plannedProjects, value: formatDuration(report.week.plannedProjects) },
         ]}
       />
       <Bar value={report.week.real} reference={report.week.budget} beyondIsGood />
