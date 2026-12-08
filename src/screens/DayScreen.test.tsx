@@ -203,7 +203,11 @@ describe('Vue Jour : sessions du jour (lot 12)', () => {
     })
     renderApp(`/semaine/jour/${DAY}`)
     const card = await screen.findByTestId('day-session')
-    await vi.waitFor(() => expect(card).toHaveTextContent('18:30 – 19:451:15'))
+    await vi.waitFor(() => expect(card).toHaveTextContent('18:30 – 19:452 tâches1:15'))
+    // Lot 22 : repliée par défaut, se déplie au toucher.
+    expect(card).not.toHaveAttribute('open')
+    await userEvent.click(within(card).getByText('2 tâches'))
+    expect(card).toHaveAttribute('open')
     expect(card).toHaveTextContent('m. 23-30Ballade › Passages0:50')
     expect(card).toHaveTextContent('SonatineDéchiffrage › Clementi0:25')
   })

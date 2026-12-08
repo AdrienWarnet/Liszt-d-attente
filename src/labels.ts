@@ -281,6 +281,9 @@ export const labels = {
     endConfirm: 'Terminer',
     saved: 'Session enregistrée',
     alreadyIn: 'déjà dans la session',
+    // Lot 22 : cocher d'un coup les tâches prévues aujourd'hui.
+    checkAllPlanned: 'Tout cocher',
+    uncheckAllPlanned: 'Tout décocher',
     planned: (planned: string) => `prévu ${planned}`,
     remaining: (rest: string) => `reste ${rest}`,
     overPlanned: (over: string) => `${over} au-dessus du prévu`,
@@ -476,11 +479,16 @@ export const labels = {
       `${section}, prévu initial, ${week}, ${placed ? 'placée' : 'vide'}`,
   },
 
+  // Lot 22 : listes de tâches à cocher repliées par projet.
+  checklist: {
+    tasks: (n: number) => `${n} ${plural(n, 'tâche', 'tâches')}`,
+    checked: (n: number) => `${n} ${plural(n, 'cochée', 'cochées')}`,
+  },
+
   report: {
     empty: 'Rien de prévu ni de travaillé cette semaine pour l’instant.',
     real: 'Réel',
     budget: 'Budget',
-    plannedProjects: 'Prévu projets',
     live: 'en direct',
     noBudget: 'Budget non saisi.',
     liveNote: ' La session en cours est comptée en direct.',

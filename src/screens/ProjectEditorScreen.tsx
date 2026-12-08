@@ -239,8 +239,13 @@ export function ProjectEditorScreen() {
     })
   }, [id, navigate])
 
+  // Lot 22 : le curseur va une seule fois sur le champ demandé (nouvelle tâche / section),
+  // puis on oublie la demande ; sinon chaque frappe ailleurs le ramenait sur ce champ.
   useEffect(() => {
-    if (focusKey) inputs.current.get(focusKey)?.focus()
+    const input = focusKey ? inputs.current.get(focusKey) : undefined
+    if (!input) return
+    input.focus()
+    setFocusKey(null)
   }, [focusKey, form])
 
   if (!form) return <Screen title={labels.editor.editTitle} back="/projets" />
