@@ -9,6 +9,7 @@ import { isValidationError, type ValidationCode } from '../data/errors'
 import { loadProjectDraft, saveProjectDraft, type ProjectDraft } from '../data/projectEditor'
 import type { SectionKind } from '../data/types'
 import { labels } from '../labels'
+import { ReorderList } from './projects/ReorderList'
 
 // Brouillon de l'écran : rien n'est écrit en base avant « Enregistrer ».
 interface TaskRow {
@@ -92,127 +93,6 @@ function toDraft(form: Form, id?: string): ProjectDraft {
 const NEW_FORM: Form = { name: '', startDate: '', endDate: '', sections: [newSection()] }
 
 const smallAction = 'min-h-11 shrink-0 rounded-lg px-2 text-xs font-semibold text-muted'
-
-const swap = <T,>(items: T[], i: number, j: number): T[] => {
-  if (j < 0 || j >= items.length) return items
-  const next = [...items]
-  ;[next[i], next[j]] = [next[j], next[i]]
-  return next
-}
-
-const arrow =
-  'grid size-11 shrink-0 place-items-center rounded-lg text-lg text-muted disabled:opacity-30'
-
-/**
- * Lot 18 : mode « Réorganiser » de l'écran d'édition. ↑ ↓ pour l'ordre des sections et des
- * tâches, et une liste pour déplacer une tâche dans une autre section. Rien n'est écrit
- * avant « Enregistrer ».
- */
-function ReorderList({ form, update }: { form: Form; update: (fn: (f: Form) => Form) => void }) {
-  const moveSection = (i: number, delta: number) =>
-    update((f) => ({ ...f, sections: swap(f.sections, i, i + delta) }))
-  const moveTask = (sKey: string, i: number, delta: number) =>
-    update((f) => ({
-      ...f,
-      sections: f.sections.map((x) =>
-        x.key === sKey ? { ...x, tasks: swap(x.tasks, i, i + delta) } : x,
-      ),
-    }))
-  const moveTaskTo = (fromKey: string, task: TaskRow, toKey: string) =>
-    update((f) => ({
-      ...f,
-      sections: f.sections.map((x) =>
-        x.key === fromKey
-          ? { ...x, tasks: x.tasks.filter((t) => t.key !== task.key) }
-          : x.key === toKey
-            ? { ...x, tasks: [...x.tasks, task] }
-            : x,
-      ),
-    }))
-  const sectionName = (x: SectionRow) => x.name || labels.editor.unnamedSection
-
-  return (
-    <>
-      <p className={`${ui.fact} mb-2`}>{labels.editor.reorderHint}</p>
-      {form.sections.map((s, si) => (
-        <section
-          key={s.key}
-          className={`${ui.card} ${s.removed || s.archive ? 'opacity-60' : ''}`}
-          aria-label={labels.editor.sectionLabel(si + 1)}
-        >
-          <div className="flex items-center gap-1">
-            <strong className="min-w-0 flex-1 truncate">{sectionName(s)}</strong>
-            <button
-              type="button"
-              className={arrow}
-              aria-label={labels.editor.moveUp(sectionName(s))}
-              disabled={si === 0}
-              onClick={() => moveSection(si, -1)}
-            >
-              ↑
-            </button>
-            <button
-              type="button"
-              className={arrow}
-              aria-label={labels.editor.moveDown(sectionName(s))}
-              disabled={si === form.sections.length - 1}
-              onClick={() => moveSection(si, 1)}
-            >
-              ↓
-            </button>
-          </div>
-          <ul>
-            {s.tasks
-              .filter((t) => t.label.trim() !== '')
-              .map((t) => {
-                const ti = s.tasks.indexOf(t)
-                return (
-                  <li
-                    key={t.key}
-                    className="flex items-center gap-1 border-t border-line py-1 text-sm"
-                  >
-                    <span className="min-w-0 flex-1 truncate">{t.label}</span>
-                    {form.sections.length > 1 && (
-                      <select
-                        aria-label={labels.editor.moveToSection(t.label)}
-                        className="min-h-11 max-w-[104px] truncate rounded-lg border border-line bg-screen px-1.5 text-xs"
-                        value={s.key}
-                        onChange={(e) => moveTaskTo(s.key, t, e.target.value)}
-                      >
-                        {form.sections.map((x) => (
-                          <option key={x.key} value={x.key}>
-                            {sectionName(x)}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    <button
-                      type="button"
-                      className={arrow}
-                      aria-label={labels.editor.moveUp(t.label)}
-                      disabled={ti === 0}
-                      onClick={() => moveTask(s.key, ti, -1)}
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      className={arrow}
-                      aria-label={labels.editor.moveDown(t.label)}
-                      disabled={ti === s.tasks.length - 1}
-                      onClick={() => moveTask(s.key, ti, 1)}
-                    >
-                      ↓
-                    </button>
-                  </li>
-                )
-              })}
-          </ul>
-        </section>
-      ))}
-    </>
-  )
-}
 
 /** Écran d'édition du projet (lot 5) : création et « Modifier ». */
 export function ProjectEditorScreen() {
@@ -370,7 +250,10 @@ export function ProjectEditorScreen() {
         </button>
       </div>
       {reordering ? (
-        <ReorderList form={form} update={update} />
+        <ReorderList
+          sections={form.sections}
+          onChange={(fn) => update((f) => ({ ...f, sections: fn(f.sections) }))}
+        />
       ) : (
         <>
           {form.sections.map((s, si) =>

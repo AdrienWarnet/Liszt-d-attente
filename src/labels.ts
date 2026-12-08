@@ -151,14 +151,20 @@ export const labels = {
     archiveTask: 'Archiver',
     archiveTaskLabel: (label: string) => `Archiver la tâche ${label}`,
     taskArchived: 'sera archivée',
-    // Lot 18 : réorganiser sections et tâches.
+    // Lot 18 : réorganiser sections et tâches ; lot 23 : par glisser-déposer (poignée ⠿).
     reorder: 'Réorganiser',
     reorderDone: 'Terminé',
     reorderHint:
-      'Change l’ordre avec ↑ ↓, ou choisis une autre section pour une tâche. Enregistre pour garder.',
-    moveUp: (name: string) => `Monter ${name}`,
-    moveDown: (name: string) => `Descendre ${name}`,
-    moveToSection: (task: string) => `Section de ${task}`,
+      'Fais glisser ⠿ pour changer l’ordre des sections et des tâches, ou passer une tâche dans une autre section. Enregistre pour garder.',
+    dragSection: (name: string) => `Déplacer la section ${name}`,
+    dragTask: (task: string) => `Déplacer ${task}`,
+    dropHere: 'Glisse une tâche ici',
+    dragInstructions:
+      'Pour déplacer : Espace pour saisir, flèches pour bouger, Espace pour poser, Échap pour annuler.',
+    dragStart: (name: string) => `${name} : déplacement commencé`,
+    dragOver: (name: string, target: string) => `${name} au niveau de ${target}`,
+    dragEnd: (name: string) => `${name} : posé`,
+    dragCancel: (name: string) => `${name} : déplacement annulé`,
     unnamedSection: 'Section sans nom',
     archiveSection: 'Archiver',
     archiveSectionLabel: (name: string) => `Archiver la section ${name}`,
