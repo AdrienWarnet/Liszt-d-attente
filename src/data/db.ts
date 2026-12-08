@@ -1,6 +1,7 @@
 import { Dexie, type EntityTable, type Table } from 'dexie'
 import type {
   DailyBudget,
+  Feedback,
   ManualEntry,
   Meta,
   Project,
@@ -29,6 +30,7 @@ export class PianoDB extends Dexie {
   taskDayPlans!: Table<TaskDayPlan, [string, string]>
   sectionPlacements!: EntityTable<SectionPlacement, 'id'>
   meta!: EntityTable<Meta, 'key'>
+  feedbacks!: EntityTable<Feedback, 'id'>
 
   constructor(name: string = DB_NAME) {
     super(name)
@@ -46,6 +48,8 @@ export class PianoDB extends Dexie {
       sectionPlacements: 'id, sectionId, [sectionId+kind]',
       meta: 'key',
     })
+    // Lot 20 : retours d'Adele (nouvelle table, les données existantes ne bougent pas).
+    this.version(2).stores({ feedbacks: 'id, createdAt' })
   }
 }
 

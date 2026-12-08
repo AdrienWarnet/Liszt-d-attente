@@ -9,6 +9,7 @@ import {
   type BackupFile,
 } from './backup'
 import { db } from './db'
+import { addFeedback } from './feedback'
 import { setSectionWeeks } from './planning'
 import {
   archiveTask,
@@ -58,6 +59,7 @@ async function fill() {
   await setSectionWeeks(s.id, ['2026-11-09'])
   await setSectionWeeks(s.id, ['2026-11-16'])
   await db.meta.put({ key: 'autre', value: { a: 1 } })
+  await addFeedback({ text: 'Vue calendrier', screen: 'week', kind: null }, 1000)
 }
 
 async function snapshot() {
@@ -74,7 +76,8 @@ describe('export / import (7.1)', () => {
     await fill()
     const before = await snapshot()
     const file = JSON.parse(JSON.stringify(await exportData({ now: 1_800_000_000_000 })))
-    expect(file).toMatchObject({ app: 'piano', schemaVersion: 1, exportedAt: 1_800_000_000_000 })
+    expect(file).toMatchObject({ app: 'piano', schemaVersion: 2, exportedAt: 1_800_000_000_000 })
+    expect(file.tables.feedbacks).toHaveLength(1)
     expect(file.tables.meta.some((r: { key: string }) => r.key === 'lastExportAt')).toBe(false)
     expect(file.tables.projects[0].endDate).toBeNull()
     await Promise.all(db.tables.map((t) => t.clear()))
@@ -107,13 +110,13 @@ describe('export / import (7.1)', () => {
     const file = (await exportData()) as BackupFile
     expect(validateImport({ ...file, app: 'autre' })).toEqual({ ok: false, error: 'notBackup' })
     expect(validateImport('pas du json')).toEqual({ ok: false, error: 'notBackup' })
-    expect(validateImport({ ...file, schemaVersion: 2 })).toEqual({
+    expect(validateImport({ ...file, schemaVersion: 3 })).toEqual({
       ok: false,
       error: 'newerVersion',
     })
     const broken = { ...file, tables: { ...file.tables, tasks: [{ id: 'x' }] } }
     expect(validateImport(broken)).toEqual({ ok: false, error: 'invalid' })
-    await expect(importData({ ...file, schemaVersion: 2 })).rejects.toThrow()
+    await expect(importData({ ...file, schemaVersion: 3 })).rejects.toThrow()
     expect(await snapshot()).toEqual(before)
   })
 
@@ -125,6 +128,17 @@ describe('export / import (7.1)', () => {
     file.tables.tasks.push({ ...file.tables.tasks[0] })
     await expect(importData(file)).rejects.toThrow()
     expect(await snapshot()).toEqual(before)
+  })
+
+  it('ancienne sauvegarde (v1, sans retours) : importée, retours vides', async () => {
+    await fill()
+    const file = JSON.parse(JSON.stringify(await exportData()))
+    delete file.tables.feedbacks
+    file.schemaVersion = 1
+    expect(validateImport(file).ok).toBe(true)
+    await importData(file)
+    expect(await db.feedbacks.count()).toBe(0)
+    expect(await db.projects.count()).toBe(2)
   })
 
   it('résumé avant import : projets, tâches, sessions, date d’export', async () => {

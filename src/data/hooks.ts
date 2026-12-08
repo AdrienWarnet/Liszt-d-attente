@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getLastExportAt } from './backup'
+import { listFeedbacks } from './feedback'
 import { db } from './db'
 import {
   listActiveTasksGrouped,
@@ -121,6 +122,12 @@ export function useProjectReport(projectId: string | undefined, now: Timestamp) 
 
 export function useLastExportAt() {
   return useLiveQuery(getLastExportAt)
+}
+
+// ---------- Retours (lot 20) ----------
+
+export function useFeedbacks() {
+  return useLiveQuery(listFeedbacks)
 }
 
 export function useDayTasks(day: Day, now: Timestamp) {

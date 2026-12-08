@@ -23,8 +23,11 @@ const REQUIRED: Record<string, string[]> = {
   taskDayPlans: ['taskId', 'day', 'durationSec'],
   sectionPlacements: ['id', 'sectionId', 'weekStart', 'kind'],
   meta: ['key', 'value'],
+  feedbacks: ['id', 'text', 'screen', 'kind', 'createdAt', 'sentAt'],
 }
 const TABLES = Object.keys(REQUIRED)
+/** Tables ajoutées après la v1 : absentes des anciennes sauvegardes = vides. */
+const ADDED_LATER = new Set(['feedbacks'])
 
 export interface BackupFile {
   app: typeof BACKUP_APP
@@ -87,6 +90,7 @@ export function validateImport(json: unknown): BackupCheck {
   const tables = json.tables
   for (const name of TABLES) {
     const rows = tables[name]
+    if (rows === undefined && ADDED_LATER.has(name)) continue
     if (!Array.isArray(rows)) return { ok: false, error: 'invalid' }
     for (const row of rows) {
       if (!isObject(row) || REQUIRED[name].some((field) => !(field in row))) {
@@ -112,7 +116,7 @@ export async function importData(json: unknown): Promise<void> {
   const file = json as BackupFile
   await db.transaction('rw', db.tables, async () => {
     for (const name of TABLES) await db.table(name).clear()
-    for (const name of TABLES) await db.table(name).bulkAdd(file.tables[name])
+    for (const name of TABLES) await db.table(name).bulkAdd(file.tables[name] ?? [])
     await markExported(file.exportedAt)
   })
 }

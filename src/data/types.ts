@@ -111,6 +111,22 @@ export interface SectionPlacement {
   kind: PlacementKind
 }
 
+/** Lot 20 : écran de l'app concerné par un retour (facultatif). */
+export type FeedbackScreen = 'session' | 'week' | 'projects' | 'report' | 'more' | 'other'
+/** Lot 20 : nature d'un retour (facultatif). */
+export type FeedbackKind = 'idea' | 'problem' | 'other'
+
+/** Lot 20 : retour d'Adele, gardé dans l'app et envoyé au formulaire du PO. */
+export interface Feedback {
+  id: string
+  text: string
+  screen: FeedbackScreen | null
+  kind: FeedbackKind | null
+  createdAt: Timestamp
+  /** `null` = pas encore envoyé (hors ligne) : renvoyé au retour du réseau. */
+  sentAt: Timestamp | null
+}
+
 export interface Meta {
   key: string
   value: unknown
