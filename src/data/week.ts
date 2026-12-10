@@ -188,6 +188,29 @@ export interface WeekOverview {
   plannedOverBudget: boolean
 }
 
+/**
+ * Lot 24 : temps prévu par projet à partir des tâches prévues jour par jour
+ * (`null` si aucune durée n'est saisie, comme pour un total).
+ */
+export async function plannedSecByProject(
+  plans: readonly { taskId: string; durationSec: DurationSec | null }[],
+): Promise<Map<string, DurationSec | null>> {
+  const ids = [...new Set(plans.map((p) => p.taskId))]
+  const tasks = new Map(
+    (await db.tasks.bulkGet(ids)).filter((t) => t !== undefined).map((t) => [t.id, t]),
+  )
+  const byProject = new Map<string, DurationSec | null>()
+  for (const p of plans) {
+    const task = tasks.get(p.taskId)
+    if (!task) continue
+    byProject.set(
+      task.projectId,
+      sumNullable([byProject.get(task.projectId) ?? null, p.durationSec]),
+    )
+  }
+  return byProject
+}
+
 /** Données de l'onglet Semaine. */
 export async function getWeekOverview(weekStart: WeekStart, now: Timestamp): Promise<WeekOverview> {
   const days = weekDays(weekStart)
@@ -208,10 +231,12 @@ export async function getWeekOverview(weekStart: WeekStart, now: Timestamp): Pro
     }
   })
 
-  const projectPlans = await db.projectWeekPlans.where('weekStart').equals(weekStart).toArray()
+  // Lot 24 : le prévu d'un projet = somme des temps prévus de ses tâches, jour par jour
+  // (le prévu par projet saisi à la main n'est plus utilisé ; les données restent en base).
+  const plannedByProject = await plannedSecByProject(plans)
   const projects: WeekProjectRow[] = []
   for (const { project, color, archived } of await listProjects()) {
-    const planned = projectPlans.find((p) => p.projectId === project.id)?.durationSec ?? null
+    const planned = plannedByProject.get(project.id) ?? null
     const realSec = real.byProject.get(project.id) ?? null
     // Lot 14 : un projet archivé n'apparaît que s'il a du prévu ou du réel cette semaine.
     if (archived && planned === null && realSec === null) continue

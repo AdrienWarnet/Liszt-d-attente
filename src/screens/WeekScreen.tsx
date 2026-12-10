@@ -105,7 +105,7 @@ export function WeekScreen() {
         <>
           <ProgressPanel week={overview.week} />
           <DailyBudgets overview={overview} ws={ws} />
-          <PlannedByProject overview={overview} ws={ws} />
+          <PlannedByProject overview={overview} />
         </>
       )}
       <Link to="/revue" className={`${ui.link} block`}>

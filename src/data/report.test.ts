@@ -54,8 +54,10 @@ describe('bilan hebdo (6.2)', () => {
     await addManualEntry(a.id, WEEK, 2 * H)
     await addManualEntry(b.id, '2026-11-10', 1 * H)
     await addManualEntry(c.id, '2026-11-10', 1 * H)
-    await setProjectWeekPlan(ballade.id, WEEK, 4 * H)
+    // Lot 24 : prévu du projet = somme des tâches prévues (1:00 + 3:00).
     await planTaskOnDay(a.id, WEEK, 1 * H)
+    await planTaskOnDay(b.id, '2026-11-10', 3 * H)
+    await setProjectWeekPlan(ballade.id, WEEK, 9 * H) // ancien prévu à la main : ignoré
     await planTaskOnDay(a.id, '2026-11-11', null)
 
     const r = await getWeeklyReport(WEEK, MON_18H)
@@ -114,8 +116,8 @@ describe('bilan hebdo (6.2)', () => {
   })
 
   it('projet avec seulement un prévu : présent ; sans réel ni prévu : absent', async () => {
-    const { dechiffrage } = await setup()
-    await setProjectWeekPlan(dechiffrage.id, WEEK, 2 * H)
+    const { c } = await setup()
+    await planTaskOnDay(c.id, WEEK, 2 * H)
     const r = await getWeeklyReport(WEEK, MON_18H)
     expect(r.projects.map((p) => [p.project.name, p.real, p.plannedPct])).toEqual([
       ['Déchiffrage', null, 0],
@@ -178,7 +180,7 @@ describe('bilan projet (6.3)', () => {
     const { ballade, s1, a, b } = await setup()
     await addManualEntry(a.id, '2026-10-27', 1 * H) // semaine du 26 oct.
     await addManualEntry(b.id, WEEK, 2 * H)
-    await setProjectWeekPlan(ballade.id, '2026-10-26', 3 * H)
+    await planTaskOnDay(b.id, '2026-10-28', 3 * H)
     await setSectionWeeks(s1.id, [WEEK, '2026-11-16'])
     await setSectionWeeks(s1.id, [WEEK, '2026-11-16', '2026-11-23'])
     await archiveTask(a.id)

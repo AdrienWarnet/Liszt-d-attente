@@ -162,16 +162,19 @@ describe('temps prévu par tâche et par jour', () => {
 })
 
 describe('vue semaine', () => {
-  it('réel par jour et par projet, prévu projet, total prévu et rouge', async () => {
-    const { ballade, dechiffrage, a, c } = await setup()
+  it('réel par jour et par projet, prévu projet (somme des tâches prévues, lot 24), total prévu et rouge', async () => {
+    const { ballade, a, b, c } = await setup()
     await setDailyBudget(WEEK, 1.5 * H)
     await setDailyBudget('2026-11-10', 1 * H)
     await addManualEntry(c.id, '2026-11-10', 40 * 60)
     const s = await startSession()
     await startTask(s.id, a.id)
     vi.setSystemTime(NOW + 30 * 60_000)
-    await setProjectWeekPlan(ballade.id, WEEK, 2 * H)
-    await setProjectWeekPlan(dechiffrage.id, WEEK, 1 * H)
+    await planTaskOnDay(a.id, WEEK, 1 * H)
+    await planTaskOnDay(b.id, '2026-11-12', 1 * H)
+    await planTaskOnDay(c.id, WEEK, 1 * H)
+    // Lot 24 : l'ancien prévu par projet saisi à la main n'est plus compté.
+    await setProjectWeekPlan(ballade.id, WEEK, 9 * H)
 
     const o = await getWeekOverview(WEEK, Date.now())
     expect(o.week).toEqual({ budget: 2.5 * H, real: 70 * 60, realTable: null })
@@ -186,8 +189,10 @@ describe('vue semaine', () => {
     expect(o.plannedTotal).toBe(3 * H)
     expect(o.plannedOverBudget).toBe(true)
 
-    await setProjectWeekPlan(dechiffrage.id, WEEK, null)
+    // Tâche prévue sans durée : le projet n'a pas de prévu (null, pas 0).
+    await planTaskOnDay(c.id, WEEK, null)
     const o2 = await getWeekOverview(WEEK, Date.now())
+    expect(o2.projects.map((p) => p.planned)).toEqual([2 * H, null])
     expect(o2.plannedTotal).toBe(2 * H)
     expect(o2.plannedOverBudget).toBe(false)
   })

@@ -1,70 +1,87 @@
-import { Bar } from '../../components/Bar'
-import { DurationInput, durationBox } from '../../components/DurationInput'
-import { ui } from '../../components/ui'
+import { projectBg, ui } from '../../components/ui'
 import { formatDuration } from '../../data/durations'
-import type { WeekStart } from '../../data/types'
-import { formatGap, setProjectWeekPlan, type WeekOverview } from '../../data/week'
+import { formatGap, type WeekOverview } from '../../data/week'
 import { labels } from '../../labels'
 
-/** Carte « Temps prévu par projet » de l'onglet Semaine (proto). Rouge seulement si prévu > budget (R12). */
-export function PlannedByProject({ overview, ws }: { overview: WeekOverview; ws: WeekStart }) {
+const t = labels.week
+
+/**
+ * Lot 24 (idée d'Adele) : synthèse du temps prévu de la semaine. Le prévu d'un projet est la
+ * somme des temps prévus de ses tâches, jour par jour ; rien ne se saisit ici. Une barre
+ * découpée par projet, le reste du budget en « Libre ». Rouge seulement si le prévu dépasse
+ * le budget de la semaine (R12).
+ */
+export function PlannedByProject({ overview }: { overview: WeekOverview }) {
   const { projects, plannedTotal, plannedOverBudget, week } = overview
-  const gap = formatGap(plannedTotal, week.budget)
+  const budget = week.budget
+  const rows = projects.filter((p) => (p.planned ?? 0) > 0)
+  const free = budget !== null && !plannedOverBudget ? budget - (plannedTotal ?? 0) : null
+  const scale = Math.max(budget ?? 0, plannedTotal ?? 0)
+  const width = (sec: number) => `${(sec / scale) * 100}%`
+  const gap = plannedOverBudget ? formatGap(plannedTotal, budget) : null
 
   return (
     <>
-      <p className={ui.label}>{labels.week.plannedByProject}</p>
-      <div className={ui.card}>
-        {projects.map(({ project, planned, real }, i) => (
-          <div
-            key={project.id}
-            className={`flex items-center gap-2.5 py-2.5 ${i ? 'border-t border-line' : ''}`}
-          >
-            <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
-              <span className="flex justify-between gap-2 text-sm font-semibold">
-                <span className="truncate">{project.name}</span>
-                <small className="font-medium text-muted tabular-nums">
-                  {labels.week.projectReal(formatDuration(real))}
-                </small>
-              </span>
-              <Bar value={real} reference={planned} />
-            </div>
-            <DurationInput
-              value={planned}
-              label={labels.week.plannedOf(project.name)}
-              onCommit={(v) => setProjectWeekPlan(project.id, ws, v)}
-            />
-          </div>
-        ))}
-
-        <div className="flex items-center gap-2.5 border-t border-line py-2.5">
-          <div className="flex min-w-0 flex-1 justify-between gap-2 text-sm font-semibold">
-            <span>{labels.week.plannedTotal}</span>
-            <small className="font-medium text-muted tabular-nums">
-              {labels.week.weekBudgetSmall(formatDuration(week.budget))}
-            </small>
-          </div>
-          <span
-            data-testid="planned-total"
-            data-over={plannedOverBudget || undefined}
-            className={`${durationBox} ${
-              plannedOverBudget ? 'bg-over-soft text-over ring-[1.5px] ring-over ring-inset' : ''
-            }`}
-          >
-            {formatDuration(plannedTotal)}
+      <p className={ui.label}>{t.plannedByProject}</p>
+      <section className={ui.card} aria-label={t.plannedByProject} data-testid="planned-synthesis">
+        <div className="flex justify-between gap-2 text-[13px] text-muted tabular-nums">
+          <span>
+            {t.plannedTotal}{' '}
+            <b
+              data-testid="planned-total"
+              data-over={plannedOverBudget || undefined}
+              className={plannedOverBudget ? 'text-over' : 'text-ink'}
+            >
+              {formatDuration(plannedTotal)}
+            </b>
           </span>
+          <span>{t.weekBudgetSmall(formatDuration(budget))}</span>
         </div>
 
-        {gap && (
-          <p className={`${ui.fact} mb-1`}>
-            {plannedOverBudget ? (
-              <span className="font-bold text-over">▲ {labels.week.ofTheWeek(gap)}</span>
-            ) : (
-              labels.week.ofTheWeek(gap)
+        {scale > 0 && (
+          <div
+            className="relative mt-2 flex h-3.5 gap-0.5 overflow-hidden rounded-[5px] bg-line"
+            aria-hidden="true"
+          >
+            {rows.map(({ project, color, planned }) => (
+              <i key={project.id} className={projectBg[color]} style={{ width: width(planned!) }} />
+            ))}
+            {plannedOverBudget && budget !== null && (
+              <i
+                className="absolute inset-y-0 w-0.5 bg-over"
+                style={{ left: width(budget) }}
+                data-testid="budget-mark"
+              />
             )}
-          </p>
+          </div>
         )}
-      </div>
+
+        {rows.length === 0 ? (
+          <p className={`${ui.fact} mt-2`}>{t.noPlannedTime}</p>
+        ) : (
+          <ul className="mt-2.5">
+            {rows.map(({ project, color, planned }) => (
+              <li key={project.id} className="flex items-center gap-2 py-1 text-sm">
+                <i
+                  className={`size-2.5 shrink-0 rounded-[3px] ${projectBg[color]}`}
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 flex-1 truncate">{project.name}</span>
+                <span className="font-semibold tabular-nums">{formatDuration(planned)}</span>
+              </li>
+            ))}
+            {free !== null && (
+              <li className="flex items-center gap-2 py-1 text-sm text-muted">
+                <i className="size-2.5 shrink-0 rounded-[3px] bg-line" aria-hidden="true" />
+                <span className="flex-1">{t.free}</span>
+                <span className="font-semibold tabular-nums">{formatDuration(free)}</span>
+              </li>
+            )}
+          </ul>
+        )}
+
+        {gap && <p className="mt-1.5 text-[13px] font-bold text-over">▲ {t.ofTheWeek(gap)}</p>}
+      </section>
     </>
   )
 }

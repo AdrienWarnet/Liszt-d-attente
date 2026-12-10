@@ -35,6 +35,46 @@ async function startAndOpen() {
   return screen.findByRole('dialog', { name: labels.session.addTasksTitle })
 }
 
+describe('Sessions du jour sur l’écran Session (lot 24)', () => {
+  it('hors session : les sessions d’aujourd’hui, repliées ; rien s’il n’y en a pas ; masquées pendant une session', async () => {
+    const { a } = await setup()
+    renderApp('/')
+    await screen.findByRole('button', { name: new RegExp(labels.session.start) })
+    expect(screen.queryByRole('region', { name: labels.day.sessions })).toBeNull()
+
+    const start = Date.UTC(2026, 10, 9, 16, 0) // 17:00
+    await db.sessions.add({
+      id: 's1',
+      startedAt: start,
+      endedAt: start + 30 * 60_000,
+      day: '2026-11-09',
+    })
+    await db.sessionTasks.add({
+      sessionId: 's1',
+      taskId: a.id,
+      order: 0,
+      correctedDurationSec: null,
+    })
+    await db.timeSegments.add({
+      id: 'g1',
+      sessionId: 's1',
+      taskId: a.id,
+      startedAt: start,
+      endedAt: start + 30 * 60_000,
+    })
+    const region = await screen.findByRole('region', { name: labels.day.sessions })
+    const card = within(region).getByTestId('day-session')
+    await vi.waitFor(() => expect(card).toHaveTextContent('17:00 – 17:301 tâche0:30'))
+    expect(card).not.toHaveAttribute('open')
+
+    const dialog = await startAndOpen()
+    await userEvent.click(within(dialog).getByRole('button', { name: labels.session.addToSession }))
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('region', { name: labels.day.sessions })).toBeNull(),
+    )
+  })
+})
+
 describe('Démarrer une session (4.2)', () => {
   it('prévu aujourd’hui groupé par projet ; démarrer ouvre la feuille ; session sans tâche possible', async () => {
     const { a, b } = await setup()
