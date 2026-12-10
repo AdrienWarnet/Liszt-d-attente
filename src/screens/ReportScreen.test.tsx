@@ -10,7 +10,7 @@ import {
   deleteProject,
 } from '../data/projects'
 import { addManualEntry, startSession, startTask } from '../data/sessions'
-import { setDailyBudget, setProjectWeekPlan } from '../data/week'
+import { planTaskOnDay, setDailyBudget } from '../data/week'
 import { labels } from '../labels'
 import { clearDb, renderApp } from '../test/renderApp'
 
@@ -40,7 +40,7 @@ async function setup() {
   await addManualEntry(a.id, WEEK, 2 * H)
   await addManualEntry(b.id, '2026-11-10', 1 * H)
   await addManualEntry(c.id, '2026-11-10', 1 * H)
-  await setProjectWeekPlan(ballade.id, WEEK, 4 * H)
+  await planTaskOnDay(a.id, '2026-11-12', 4 * H) // lot 24 : prévu du projet = ses tâches
   await archiveTask(b.id)
   await deleteProject(sonate.id)
   await setSectionWeeks(s1.id, [WEEK])
@@ -104,7 +104,7 @@ describe('Écran Bilan hebdo (6.4)', () => {
     await userEvent.click(within(ballade).getByText(labels.report.seeTasks(2)))
     expect(tasks).toHaveAttribute('open')
     expect(within(tasks).getByText(labels.day.archived)).toBeInTheDocument()
-    expect(tasks).toHaveTextContent('m. 23-30Passages2:00')
+    expect(tasks).toHaveTextContent('m. 23-30Passagesprévu 4:00 · 2:00')
   })
 
   it('chrono en cours : réel en direct, le bloc ouvert le reste après 10 s', async () => {

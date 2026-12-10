@@ -13,9 +13,18 @@ const tag = 'ml-1.5 rounded-full bg-felt-soft px-[7px] py-0.5 text-[11px] font-b
  * Lot 22 : chaque session est repliée (heures, nombre de tâches, total) ; on la touche pour
  * voir ses tâches.
  */
-export function DaySessions({ day, now }: { day: Day; now: Timestamp }) {
+export function DaySessions({
+  day,
+  now,
+  hideEmpty = false,
+}: {
+  day: Day
+  now: Timestamp
+  /** Lot 24 : sur l'écran Session, rien n'est affiché tant qu'il n'y a pas de session. */
+  hideEmpty?: boolean
+}) {
   const sessions = useDaySessions(day, now)
-  if (!sessions) return null
+  if (!sessions || (hideEmpty && sessions.length === 0)) return null
 
   return (
     <section aria-label={labels.day.sessions}>

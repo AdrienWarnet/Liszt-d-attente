@@ -14,6 +14,7 @@ import type { Timestamp } from '../data/types'
 import { isPlannedTaskDone } from '../data/week'
 import { labels } from '../labels'
 import { AddTasksSheet } from './session/AddTasksSheet'
+import { DaySessions } from './day/DaySessions'
 import { DayWordBubble } from './session/DayWordBubble'
 import { RunningSession } from './session/RunningSession'
 
@@ -131,6 +132,9 @@ function IdleSession({ onStarted }: { onStarted: (sessionId: string) => void }) 
           })}
         </div>
       ))}
+
+      {/* Lot 24 (demande d'Adele) : sessions d'aujourd'hui, repliées, hors session en cours. */}
+      <DaySessions day={today()} now={now} hideEmpty />
 
       <div className="mt-4 flex flex-wrap gap-2">
         <Link to="/ajout-manuel" className={`${ui.chip} inline-flex items-center`}>

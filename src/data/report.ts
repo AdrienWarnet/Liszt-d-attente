@@ -115,7 +115,6 @@ export async function getWeeklyReport(weekStart: WeekStart, now: Timestamp): Pro
   const budget = await getWeekBudget(weekStart)
   const entries = await listRealEntries(days, now)
   const taskPlans = await db.taskDayPlans.where('day').anyOf(days).toArray()
-  const projectPlans = await db.projectWeekPlans.where('weekStart').equals(weekStart).toArray()
 
   // Réel par jour et par tâche.
   const realByDay = new Map<Day, DurationSec>()
@@ -159,7 +158,8 @@ export async function getWeeklyReport(weekStart: WeekStart, now: Timestamp): Pro
         .map((id) => sections.get(id))
         .filter((s): s is Section => !!s)
         .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)
-      const planned = projectPlans.find((p) => p.projectId === project.id)?.durationSec ?? null
+      // Lot 24 : prévu du projet = somme des temps prévus de ses tâches sur la semaine.
+      const planned = sumNullable(ownTasks.map((t) => plannedByTask.get(t.id) ?? null))
       if (ownSections.length === 0 && planned === null) return null
 
       const reportSections = ownSections.map((section): ReportSection => {
@@ -290,7 +290,13 @@ export async function getProjectReport(
     tasks.map((t) => t.id),
     now,
   )
-  const plans = await db.projectWeekPlans.filter((p) => p.projectId === projectId).toArray()
+  // Lot 24 : prévu par semaine = somme des temps prévus des tâches du projet, jour par jour.
+  const taskIds = new Set(tasks.map((t) => t.id))
+  const plannedByWeek = new Map<WeekStart, DurationSec | null>()
+  for (const p of await db.taskDayPlans.filter((x) => taskIds.has(x.taskId)).toArray()) {
+    const w = weekStartOf(p.day)
+    plannedByWeek.set(w, sumNullable([plannedByWeek.get(w) ?? null, p.durationSec]))
+  }
   const placements = await db.sectionPlacements
     .where('sectionId')
     .anyOf(sections.map((s) => s.id))
@@ -310,12 +316,12 @@ export async function getProjectReport(
     currentWeek,
     ...(project.startDate ? [weekStartOf(project.startDate)] : []),
     ...placements.map((p) => p.weekStart),
-    ...plans.map((p) => p.weekStart),
+    ...plannedByWeek.keys(),
     ...realByWeek.keys(),
   ].sort()[0]
   const weeks: ProjectReportWeek[] = []
   for (let w = first; w <= lastWeek; w = addWeeks(w, 1)) {
-    const planned = plans.find((p) => p.weekStart === w)?.durationSec ?? null
+    const planned = plannedByWeek.get(w) ?? null
     const real = realByWeek.get(w) ?? null
     weeks.push({
       weekStart: w,

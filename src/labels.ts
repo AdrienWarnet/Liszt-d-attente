@@ -215,9 +215,10 @@ export const labels = {
     budgetOf: (day: string) => `Budget du ${day}`,
     weekBudget: 'Budget de la semaine',
     plannedByProject: 'Temps prévu par projet',
-    plannedOf: (project: string) => `Temps prévu ${project}`,
-    projectReal: (real: string) => `Réel ${real}`,
     plannedTotal: 'Total prévu',
+    // Lot 24 : synthèse du prévu de la semaine (somme des tâches prévues jour par jour).
+    free: 'Libre',
+    noPlannedTime: 'Aucun temps prévu sur tes tâches cette semaine. Prévois-les jour par jour.',
     weekBudgetSmall: (budget: string) => `Budget de la semaine ${budget}`,
     ofTheWeek: (gap: string) => `${gap} de la semaine`,
     review: 'Revue de semaine',

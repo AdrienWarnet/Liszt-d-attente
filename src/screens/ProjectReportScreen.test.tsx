@@ -10,7 +10,7 @@ import {
   updateSection,
 } from '../data/projects'
 import { addManualEntry } from '../data/sessions'
-import { setProjectWeekPlan } from '../data/week'
+import { planTaskOnDay } from '../data/week'
 import { labels } from '../labels'
 import { clearDb, renderApp } from '../test/renderApp'
 
@@ -33,7 +33,7 @@ describe('Écran Bilan d’un projet (6.5)', () => {
     const b = await createTask(s2.id, 'Lignes')
     await addManualEntry(a.id, '2026-11-03', 1 * H)
     await addManualEntry(b.id, '2026-11-09', 2 * H)
-    await setProjectWeekPlan(p.id, '2026-11-09', 1.5 * H)
+    await planTaskOnDay(b.id, '2026-11-11', 1.5 * H) // lot 24 : prévu = tâches prévues
     await setSectionWeeks(s1.id, ['2026-11-02', '2026-11-09'])
     await updateSection(s1.id, { progress: 'Tempo 80' })
     await archiveTask(a.id)

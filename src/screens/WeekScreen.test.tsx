@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { db } from '../data/db'
 import { createProject, createSection, createTask } from '../data/projects'
 import { addManualEntry } from '../data/sessions'
+import { planTaskOnDay } from '../data/week'
 import { labels } from '../labels'
 import { clearDb, renderApp } from '../test/renderApp'
 
@@ -127,61 +128,54 @@ describe('Onglet Semaine', () => {
   })
 })
 
-describe('Temps prévu par projet', () => {
+describe('Temps prévu par projet : synthèse des tâches prévues (lot 24)', () => {
   async function setup() {
-    const a = await createProject({ name: 'Ballade' })
-    await createProject({ name: 'Déchiffrage' })
+    const ballade = await createProject({ name: 'Ballade' })
+    const dechiffrage = await createProject({ name: 'Déchiffrage' })
+    const a = await createTask((await createSection(ballade.id, 'Page 1')).id, 'Lignes')
+    const b = await createTask((await createSection(dechiffrage.id, 'Clementi')).id, 'Sonatine')
     const days = ['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13']
     for (const day of days) await db.dailyBudgets.put({ day, durationSec: 6840 }) // 5 × 1:54 = 9:30
-    return a
+    return { a, b }
   }
   const total = () => screen.getByTestId('planned-total')
+  const card = () => screen.getByTestId('planned-synthesis')
 
-  async function typePlanned(project: string, text: string) {
-    const input = await screen.findByLabelText(labels.week.plannedOf(project))
-    await userEvent.click(input)
-    await userEvent.clear(input)
-    if (text) await userEvent.type(input, text)
-    await userEvent.tab()
-  }
-
-  it('projet sans saisie « — », absent du total ; pas de phrase si total null', async () => {
-    await setup()
+  it('rien de prévu avec une durée : total « — », message, aucune saisie ici', async () => {
+    const { a } = await setup()
+    await planTaskOnDay(a.id, '2026-11-10', null) // prévue sans durée
     renderApp('/semaine')
-    expect(await screen.findByLabelText(labels.week.plannedOf('Ballade'))).toHaveValue('')
+    expect(await screen.findByText(labels.week.noPlannedTime)).toBeInTheDocument()
     expect(total()).toHaveTextContent('—')
-    expect(screen.queryByText(/(sous|au-dessus|pile).* de la semaine$/)).toBeNull()
-    await typePlanned('Ballade', '400')
-    await vi.waitFor(() => expect(total()).toHaveTextContent('4:00'))
-    expect(screen.getByText('5:30 sous le budget de la semaine')).toBeInTheDocument()
+    expect(within(card()).queryByRole('textbox')).toBeNull()
   })
 
-  it('prévu 10:00 pour 9:30 de budget : case et phrase en rouge avec ▲ ; 9:00 : aucun rouge', async () => {
-    await setup()
+  it('un projet = somme de ses tâches prévues ; le reste du budget en « Libre »', async () => {
+    const { a, b } = await setup()
+    await planTaskOnDay(a.id, '2026-11-09', 3600)
+    await planTaskOnDay(a.id, '2026-11-12', 1800)
+    await planTaskOnDay(b.id, '2026-11-10', 2700)
     renderApp('/semaine')
-    await typePlanned('Ballade', '600')
-    await typePlanned('Déchiffrage', '400')
+    await vi.waitFor(() => expect(total()).toHaveTextContent('2:15'))
+    const items = within(card()).getAllByRole('listitem')
+    expect(items.map((li) => li.textContent)).toEqual([
+      'Ballade1:30',
+      'Déchiffrage0:45',
+      `${labels.week.free}7:15`,
+    ])
+    expect(document.querySelector('.text-over')).toBeNull()
+  })
+
+  it('prévu 10:00 pour 9:30 de budget : total et phrase en rouge avec ▲, plus de « Libre »', async () => {
+    const { a, b } = await setup()
+    await planTaskOnDay(a.id, '2026-11-09', 6 * 3600)
+    await planTaskOnDay(b.id, '2026-11-10', 4 * 3600)
+    renderApp('/semaine')
     await vi.waitFor(() => expect(total()).toHaveTextContent('10:00'))
     expect(total()).toHaveAttribute('data-over')
-    const phrase = screen.getByText('▲ 0:30 au-dessus du budget de la semaine')
-    expect(phrase).toHaveClass('text-over')
-
-    await typePlanned('Déchiffrage', '300')
-    await vi.waitFor(() => expect(total()).toHaveTextContent('9:00'))
-    expect(total()).not.toHaveAttribute('data-over')
-    expect(document.querySelector('.text-over')).toBeNull()
-    expect(screen.getByText('0:30 sous le budget de la semaine')).toBeInTheDocument()
-  })
-
-  it('la barre du projet compare son réel à son prévu', async () => {
-    const p = await setup()
-    const s = await createSection(p.id, 'Page 1')
-    const t = await createTask(s.id, 'Lignes')
-    await addManualEntry(t.id, '2026-11-10', 3600)
-    renderApp('/semaine')
-    const input = await screen.findByLabelText(labels.week.plannedOf('Ballade'))
-    const row = input.parentElement!
-    await vi.waitFor(() => expect(row).toHaveTextContent('Réel 1:00'))
+    expect(screen.getByText('▲ 0:30 au-dessus du budget de la semaine')).toHaveClass('text-over')
+    expect(within(card()).queryByText(labels.week.free)).toBeNull()
+    expect(screen.getByTestId('budget-mark')).toBeInTheDocument()
   })
 })
 
