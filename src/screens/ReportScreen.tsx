@@ -196,32 +196,6 @@ function Dashboard({ report }: { report: WeeklyReport }) {
           <ProjectCard key={p.project.id} p={p} />
         ))}
       </section>
-
-      <section className={ui.panel} aria-label={words.planningOfWeek}>
-        <h3 className="text-[15px] font-bold">{words.planningOfWeek}</h3>
-        {report.planning.length === 0 && <p className={ui.fact}>{words.noPlacement}</p>}
-        {report.planning.map((g) => (
-          <div key={g.project.id}>
-            <p className="mt-2.5 mb-1.5 text-xs text-muted">
-              <i className={swatch} style={colorVar(g.color)} aria-hidden="true" />
-              {g.project.name}
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {g.sections.map(({ section, inInitial }) => (
-                <span
-                  key={section.id}
-                  className="flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1.5 text-xs"
-                >
-                  {section.name}
-                  <span className="text-muted">
-                    {inInitial ? words.inInitial : words.addedToRevised}
-                  </span>
-                </span>
-              ))}
-            </div>
-          </div>
-        ))}
-      </section>
     </>
   )
 }

@@ -37,6 +37,8 @@ describe('Détail projet (consultation, lot 5)', () => {
       'href',
       `/projets/${p.id}/modifier`,
     )
+    // Lot 25 : plus de bouton Planning.
+    expect(screen.queryByRole('link', { name: 'Planning' })).toBeNull()
   })
 
   it('avancement enregistré à la sortie du champ ; vidé → null', async () => {

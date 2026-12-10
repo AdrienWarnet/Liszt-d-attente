@@ -36,7 +36,7 @@ Utilisatrice unique : Adele, pianiste (cours avec Jenifer). Elle planifie son tr
   _Ancienne version : dépassements (prévu > budget, réel > budget, réel > prévu) : constat affiché, jamais d'alerte ni de blocage._
 
 **Planning**
-- R13. Section placée sur une ou plusieurs semaines. Premier placement = prévu initial (figé) ; modifications = prévu revu. Les deux visibles côte à côte.
+- R13. **Abandonnée (lot 25, 10/12/2026)** : Planning des sections retiré, Adele planifie le long terme sur papier. Ancienne règle : section placée sur une ou plusieurs semaines. Premier placement = prévu initial (figé) ; modifications = prévu revu. Les deux visibles côte à côte.
 - R14. Avancement par section en texte libre ; aucun lien calculé avec le temps.
 
 **Sessions**

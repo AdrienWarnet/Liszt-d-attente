@@ -61,9 +61,6 @@ export function ProjectDetailScreen() {
         <Link to={`/projets/${project.id}/modifier`} className={chip}>
           {labels.projects.edit}
         </Link>
-        <Link to={`/projets/${project.id}/planning`} className={chip}>
-          {labels.projects.planning}
-        </Link>
         <Link to={`/projets/${project.id}/bilan`} className={chip}>
           {labels.projects.report}
         </Link>

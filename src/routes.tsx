@@ -6,7 +6,6 @@ import { FeedbackScreen } from './screens/FeedbackScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
 import { ManualEntryScreen } from './screens/ManualEntryScreen'
 import { MoreScreen } from './screens/MoreScreen'
-import { PlanningScreen } from './screens/PlanningScreen'
 import { ProjectReportScreen } from './screens/ProjectReportScreen'
 import { ProjectDetailScreen } from './screens/ProjectDetailScreen'
 import { ProjectEditorScreen } from './screens/ProjectEditorScreen'
@@ -27,7 +26,6 @@ export const routes: RouteObject[] = [
       { path: 'projets/nouveau', element: <ProjectEditorScreen /> },
       { path: 'projets/:id', element: <ProjectDetailScreen /> },
       { path: 'projets/:id/modifier', element: <ProjectEditorScreen /> },
-      { path: 'projets/:id/planning', element: <PlanningScreen /> },
       { path: 'projets/:id/bilan', element: <ProjectReportScreen /> },
       { path: 'revue', element: <ReviewScreen /> },
       { path: 'sessions', element: <HistoryScreen /> },
