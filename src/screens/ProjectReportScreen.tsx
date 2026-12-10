@@ -36,10 +36,6 @@ function Sections({ report }: { report: ProjectReport }) {
       </summary>
       <div className="flex flex-col gap-1 pt-2 pl-3.5 text-muted">
         <div className={line}>
-          <span className="text-ink">{words.planningLabel}</span>
-          <span className="text-right">{words.planningLine(s.initialRange, s.revisedRange)}</span>
-        </div>
-        <div className={line}>
           <span className="text-ink">{words.progressLabel}</span>
           <span className="text-right">{s.progress ?? labels.emptyValue}</span>
         </div>

@@ -51,7 +51,7 @@ Avant chaque ticket, lire : ce fichier, `docs/brief.md` (règles métier R1–R2
 | `dailyBudgets` | `day` | `durationSec: number\|null` |
 | `projectWeekPlans` | `[projectId+weekStart]`, `weekStart` | `durationSec: number\|null` |
 | `taskDayPlans` | `[taskId+day]`, `day` | `durationSec: number\|null` (marquage « prévue » = la ligne existe) |
-| `sectionPlacements` | `id`, `sectionId`, `[sectionId+kind]` | `sectionId`, `weekStart`, `kind: 'initial'\|'revised'` |
+| `sectionPlacements` | `id`, `sectionId`, `[sectionId+kind]` | `sectionId`, `weekStart`, `kind: 'initial'\|'revised'` — plus affichée depuis le lot 25 (Planning retiré), gardée pour la sauvegarde |
 | `meta` | `key` | `value` (ex. `lastExportAt`) |
 | `feedbacks` | `id`, `createdAt` | `text`, `screen: 'session'\|'week'\|'projects'\|'report'\|'more'\|'other'\|null`, `kind: 'idea'\|'problem'\|'other'\|null`, `createdAt`, `sentAt: number\|null` (`null` = en attente d'envoi) — lot 20, incluse dans la sauvegarde |
 
@@ -59,7 +59,7 @@ Règles de calcul de référence :
 - Temps d'une tâche dans une session = `correctedDurationSec` si non `null`, sinon somme de ses segments.
 - **Temps réel** (tâche, projet, jour, semaine) = temps des sessions (rattaché à `session.day`) + saisies a posteriori (`manualEntries.day`), **y compris** tâches archivées et projets supprimés. Le temps des sections « table » (lot 16) compte dans le réel ; sa part s'affiche seulement sur l'Avancement de la semaine et dans le Bilan.
 - Un seul segment ouvert (`endedAt = null`) dans toute la base. Une seule session en cours à la fois.
-- Prévu initial d'une section = premier placement, figé ; prévu revu = placement courant.
+- Prévu initial / revu des sections : retiré avec le Planning au lot 25 (Adele planifie le long terme sur papier).
 
 Toute la logique métier vit dans `src/data/` (fonctions pures + accès Dexie), testée. Les composants n'implémentent aucune règle de calcul.
 
@@ -78,9 +78,7 @@ Libellés validés avec Adele le 03/12/2026 (« Planning », « Prévu initial �
 | Budget | Budget | Temps libre estimé pour le piano, par jour. |
 | Temps réel | Temps réel | Chronos + ajouts manuels. |
 | Temps prévu | Temps prévu | Par projet / semaine, et par tâche / jour. Facultatif. |
-| Planning macro | Planning | Placement des sections sur les semaines. |
-| Prévu initial | Prévu initial | Premier placement, figé. |
-| Prévu revu | Prévu revu | Placement modifié. |
+| Planning macro | — | Retiré au lot 25 (avec Prévu initial et Prévu revu). |
 | Bilan | Bilan | Tableau de bord prévu vs réel (chiffres clés, barres, graphiques, détail dépliable). |
 | Revue de semaine | Revue de semaine | Archiver, ajouter des tâches, mettre à jour l'avancement. |
 | Archivage | Archiver / Réactiver | Retrait réversible de la liste active. |

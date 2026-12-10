@@ -129,11 +129,13 @@ describe('Écran Bilan hebdo (6.4)', () => {
     )
   }, 15000)
 
-  it('planning de la semaine et lien vers le bilan du projet', async () => {
+  it('lien vers le bilan du projet ; plus de « Planning de la semaine » (lot 25)', async () => {
     const { ballade } = await setup()
     renderApp('/bilan')
-    const planning = await screen.findByRole('region', { name: labels.report.planningOfWeek })
-    expect(planning).toHaveTextContent(`Passages${labels.report.inInitial}`)
+    expect(
+      await screen.findByRole('link', { name: labels.report.projectReport }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Planning de la semaine')).toBeNull()
     expect(screen.getByRole('link', { name: labels.report.projectReport })).toHaveAttribute(
       'href',
       `/projets/${ballade.id}/bilan`,

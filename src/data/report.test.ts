@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { db } from './db'
 import { setSectionWeeks } from './planning'
 import { archiveTask, createProject, createSection, createTask, deleteProject } from './projects'
-import { defaultSelection, formatWeekRange, getProjectReport, getWeeklyReport } from './report'
+import { defaultSelection, getProjectReport, getWeeklyReport } from './report'
 import { addManualEntry, startSession, startTask } from './sessions'
 import { planTaskOnDay, setDailyBudget, setProjectWeekPlan } from './week'
 
@@ -133,15 +133,6 @@ describe('bilan hebdo (6.2)', () => {
     expect(r.week.real).toBe(25 * 60)
     expect((await getWeeklyReport('2026-11-02', MON_18H)).live).toBe(false)
   })
-
-  it('planning de la semaine repris du planning', async () => {
-    const { s1 } = await setup()
-    await setSectionWeeks(s1.id, [WEEK])
-    const r = await getWeeklyReport(WEEK, MON_18H)
-    expect(
-      r.planning.map((g) => [g.project.name, g.sections.map((s) => [s.section.name, s.inInitial])]),
-    ).toEqual([['Ballade', [['Passages', true]]]])
-  })
 })
 
 describe('sélection par défaut', () => {
@@ -154,29 +145,23 @@ describe('sélection par défaut', () => {
 })
 
 describe('bilan projet (6.3)', () => {
-  it('formatWeekRange : non placé, une semaine, plage contiguë, liste', () => {
-    expect(formatWeekRange([])).toBe('non placé')
-    expect(formatWeekRange(['2026-11-09'])).toBe('sem. du 9 nov.')
-    expect(formatWeekRange(['2026-11-16', '2026-11-09'])).toBe('9 → 22 nov.')
-    expect(formatWeekRange(['2026-10-26', '2026-11-02'])).toBe('26 oct. → 8 nov.')
-    expect(formatWeekRange(['2026-11-09', '2026-11-23'])).toBe('9 nov, 23 nov')
-  })
-
   it('projet sans aucun temps : réel total null, sections présentes avec réel null', async () => {
-    const { ballade } = await setup()
+    const { ballade, s1 } = await setup()
+    // Lot 25 : un ancien placement du planning n'élargit plus le graphique.
+    await setSectionWeeks(s1.id, ['2026-10-12'])
     const r = (await getProjectReport(ballade.id, MON_18H))!
     expect(r.realTotal).toBeNull()
     expect(r.weeksWorked).toBe(0)
     expect(r.activeTaskCount).toBe(2)
-    expect(r.sections.map((s) => [s.section.name, s.real, s.initialRange, s.progress])).toEqual([
-      ['Passages', null, 'non placé', null],
-      ['Page 1', null, 'non placé', null],
+    expect(r.sections.map((s) => [s.section.name, s.real, s.progress])).toEqual([
+      ['Passages', null, null],
+      ['Page 1', null, null],
     ])
     expect(r.weeks.map((w) => w.weekStart)).toEqual([WEEK, '2026-11-16'])
     expect(r.defaultSelectedWeek).toBe(0)
   })
 
-  it('réel total, semaines travaillées, plage avec un trou, planning et tâche archivée', async () => {
+  it('réel total, semaines travaillées, plage avec un trou, tâche archivée', async () => {
     const { ballade, s1, a, b } = await setup()
     await addManualEntry(a.id, '2026-10-27', 1 * H) // semaine du 26 oct.
     await addManualEntry(b.id, WEEK, 2 * H)
@@ -194,11 +179,7 @@ describe('bilan projet (6.3)', () => {
     ])
     expect(r.weeks[0].gap).toBe(-2 * H)
     expect(r.defaultSelectedWeek).toBe(2)
-    expect(r.sections[0]).toMatchObject({
-      real: 1 * H,
-      initialRange: '9 → 22 nov.',
-      revisedRange: '9 → 29 nov.',
-    })
+    expect(r.sections[0]).toMatchObject({ real: 1 * H })
     expect(r.sections[0].tasks[0]).toMatchObject({ real: 1 * H, archived: true })
   })
 

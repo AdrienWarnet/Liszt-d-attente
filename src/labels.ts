@@ -83,7 +83,6 @@ export const labels = {
     notFound: 'Ce projet n’existe pas ou a été supprimé.',
     // Détail
     edit: 'Modifier',
-    planning: 'Planning',
     report: 'Bilan du projet',
     delete: 'Supprimer',
     deleteTitle: (name: string) => `Supprimer « ${name} » ?`,
@@ -468,24 +467,6 @@ export const labels = {
     remove: (task: string) => `Supprimer l’ajout manuel ${task}`,
   },
 
-  planning: {
-    title: 'Planning',
-    initial: 'Prévu initial',
-    revised: 'Prévu revu',
-    rowInitial: 'initial',
-    rowRevised: 'revu',
-    rowToPlace: 'à placer',
-    hint: 'Touche une case pour placer ou retirer une semaine. Le premier placement d’une section est gardé comme prévu initial.',
-    firstPlacement: 'Premier placement gardé comme prévu initial',
-    progress: 'Avancement',
-    progressPlaceholder: 'Où en est cette section ?',
-    changed: 'modifié',
-    cell: (section: string, week: string, placed: boolean) =>
-      `${section}, ${week}, ${placed ? 'placée' : 'vide'}`,
-    initialCell: (section: string, week: string, placed: boolean) =>
-      `${section}, prévu initial, ${week}, ${placed ? 'placée' : 'vide'}`,
-  },
-
   // Lot 22 : listes de tâches à cocher repliées par projet.
   checklist: {
     tasks: (n: number) => `${n} ${plural(n, 'tâche', 'tâches')}`,
@@ -512,10 +493,6 @@ export const labels = {
     seeTasks: (n: number) => `Voir les tâches (${n})`,
     taskPlanned: (planned: string) => `prévu ${planned} · `,
     projectReport: 'Bilan du projet',
-    planningOfWeek: 'Planning de la semaine',
-    noPlacement: 'Aucune section placée cette semaine.',
-    inInitial: 'initial',
-    addedToRevised: 'ajouté au revu',
     chart: {
       realLegend: 'Réel',
       budgetLegend: 'Budget',
@@ -536,16 +513,9 @@ export const labels = {
     byWeek: 'Par semaine',
     tapWeek: 'Touche une semaine pour voir son détail.',
     bySection: 'Par section',
-    tapSection: 'Touche une section pour ses tâches, son planning et son avancement.',
+    tapSection: 'Touche une section pour ses tâches et son avancement.',
     sectionReal: (real: string) => `Réel ${real}`,
-    planningLine: (initial: string, revised: string) => `initial ${initial} · revu ${revised}`,
-    planningLabel: 'Planning',
     progressLabel: 'Avancement',
-  },
-
-  weekRange: {
-    none: 'non placé',
-    single: (week: string) => `sem. du ${week}`,
   },
 
   backup: {

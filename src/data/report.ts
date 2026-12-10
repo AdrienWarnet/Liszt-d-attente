@@ -1,19 +1,15 @@
 import {
-  addDays,
   addWeeks,
   formatDayLabel,
-  formatDayMonth,
   formatDayShort,
   formatWeekLabel,
   formatWeekShort,
-  parseDay,
   toDay,
   weekDays,
   weekStart as weekStartOf,
 } from './dates'
 import { db } from './db'
 import { sumNullable } from './durations'
-import { getWeekPlanningAllProjects, type WeekPlanningGroup } from './planning'
 import {
   byTaskOrder,
   projectColorMap,
@@ -24,7 +20,6 @@ import {
 import { getCurrentSession, listRealEntries, listRealEntriesForTasks } from './sessions'
 import type { Day, DurationSec, Project, Section, Task, Timestamp, WeekStart } from './types'
 import { getWeekBudget } from './week'
-import { labels } from '../labels'
 
 // Bilan : tableau de bord calculé à la volée (R23, R25). Les écrans ne font qu'afficher.
 
@@ -106,7 +101,6 @@ export interface WeeklyReport {
   days: ReportDay[]
   defaultSelectedDay: number
   projects: ReportProject[]
-  planning: WeekPlanningGroup[]
 }
 
 export async function getWeeklyReport(weekStart: WeekStart, now: Timestamp): Promise<WeeklyReport> {
@@ -218,28 +212,10 @@ export async function getWeeklyReport(weekStart: WeekStart, now: Timestamp): Pro
       })),
     ),
     projects,
-    planning: await getWeekPlanningAllProjects(weekStart),
   }
 }
 
 // ---------- Bilan d'un projet (6.3) ----------
-
-/**
- * Semaines en texte : « non placé », « sem. du 9 nov. », plage contiguë « 9 → 22 nov. »
- * (« 26 oct. → 8 nov. » sur deux mois), sinon liste « 9 nov, 23 nov ».
- */
-export function formatWeekRange(weeks: readonly WeekStart[]): string {
-  const sorted = [...new Set(weeks)].sort()
-  if (sorted.length === 0) return labels.weekRange.none
-  if (sorted.length === 1) return labels.weekRange.single(formatDayMonth(sorted[0]))
-  const contiguous = sorted.every((w, i) => i === 0 || addWeeks(sorted[i - 1], 1) === w)
-  if (!contiguous) return sorted.map(formatWeekShort).join(', ')
-  const start = parseDay(sorted[0])
-  const endDay = addDays(sorted[sorted.length - 1], 6)
-  const end = parseDay(endDay)
-  const sameMonth = start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear()
-  return `${sameMonth ? start.getDate() : formatDayMonth(sorted[0])} → ${formatDayMonth(endDay)}`
-}
 
 export interface ProjectReportWeek {
   weekStart: WeekStart
@@ -254,8 +230,6 @@ export interface ProjectReportWeek {
 export interface ProjectReportSection {
   section: Section
   real: DurationSec | null
-  initialRange: string
-  revisedRange: string
   progress: string | null
   tasks: { task: Task; real: DurationSec | null; archived: boolean }[]
 }
@@ -273,7 +247,8 @@ export interface ProjectReport {
 
 /**
  * Bilan d'un projet sur toute sa durée (R24). Semaines : de la plus ancienne parmi date de
- * début, placements, prévu et réel, jusqu'à la semaine suivant la semaine courante.
+ * début, prévu et réel, jusqu'à la semaine suivant la semaine courante (lot 25 : le planning
+ * des sections ne compte plus).
  */
 export async function getProjectReport(
   projectId: string,
@@ -297,10 +272,6 @@ export async function getProjectReport(
     const w = weekStartOf(p.day)
     plannedByWeek.set(w, sumNullable([plannedByWeek.get(w) ?? null, p.durationSec]))
   }
-  const placements = await db.sectionPlacements
-    .where('sectionId')
-    .anyOf(sections.map((s) => s.id))
-    .toArray()
 
   const realByTask = new Map<string, DurationSec>()
   const realByWeek = new Map<WeekStart, DurationSec>()
@@ -315,7 +286,6 @@ export async function getProjectReport(
   const first = [
     currentWeek,
     ...(project.startDate ? [weekStartOf(project.startDate)] : []),
-    ...placements.map((p) => p.weekStart),
     ...plannedByWeek.keys(),
     ...realByWeek.keys(),
   ].sort()[0]
@@ -348,7 +318,6 @@ export async function getProjectReport(
       })),
     ),
     sections: sections.map((section) => {
-      const own = placements.filter((p) => p.sectionId === section.id)
       const sectionTasks = tasks
         .filter((t) => t.sectionId === section.id)
         .map((task) => ({
@@ -359,12 +328,6 @@ export async function getProjectReport(
       return {
         section,
         real: sumNullable(sectionTasks.map((t) => t.real)),
-        initialRange: formatWeekRange(
-          own.filter((p) => p.kind === 'initial').map((p) => p.weekStart),
-        ),
-        revisedRange: formatWeekRange(
-          own.filter((p) => p.kind === 'revised').map((p) => p.weekStart),
-        ),
         progress: section.progress,
         tasks: sectionTasks,
       }

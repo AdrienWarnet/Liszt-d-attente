@@ -57,7 +57,7 @@ describe('Écran Bilan d’un projet (6.5)', () => {
     expect(passages).toHaveTextContent(labels.report.sectionReal('1:00'))
     await userEvent.click(within(sections).getByText('Passages'))
     expect(passages).toHaveAttribute('open')
-    expect(passages).toHaveTextContent(labels.report.planningLine('2 → 15 nov.', '2 → 15 nov.'))
+    expect(passages).not.toHaveTextContent('Planning') // lot 25 : planning retiré
     expect(passages).toHaveTextContent('Tempo 80')
     expect(passages).toHaveTextContent(labels.day.archived)
   })

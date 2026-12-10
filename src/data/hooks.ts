@@ -18,7 +18,6 @@ import {
   listHistory,
   listManualEntries,
 } from './sessions'
-import { getProjectPlanning } from './planning'
 import { getProjectReport, getWeeklyReport } from './report'
 import type { Day, Timestamp, WeekStart } from './types'
 import { getDayOverview, getDayPlan, getDayTasks, getWeekOverview } from './week'
@@ -94,15 +93,6 @@ export function useBannerState(now: Timestamp) {
 
 export function useManualEntries() {
   return useLiveQuery(() => listManualEntries())
-}
-
-// ---------- Planning (5.1) ----------
-
-export function useProjectPlanning(projectId: string | undefined, now: Timestamp) {
-  return useLiveQuery(
-    async () => (projectId ? getProjectPlanning(projectId, now) : null),
-    [projectId, now],
-  )
 }
 
 // ---------- Bilan (6.2, 6.3) ----------
