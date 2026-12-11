@@ -81,7 +81,12 @@ describe('budget', () => {
     expect(w.total).toBeNull()
     expect(w.days.map((d) => d.durationSec)).toEqual(Array(7).fill(null))
     const o = await getWeekOverview(WEEK, NOW)
-    expect(o.week).toEqual({ budget: null, real: null, categories: [] })
+    expect(o.week).toEqual({
+      budget: null,
+      real: null,
+      categories: [],
+      goal: { goal: null, recurring: null, override: null, status: null, missingSec: null },
+    })
     expect(o.days.every((d) => d.budget === null && d.real === null && d.planned === null)).toBe(
       true,
     )
@@ -181,6 +186,7 @@ describe('vue semaine', () => {
       budget: 2.5 * H,
       real: 70 * 60,
       categories: [expect.objectContaining({ name: 'Piano', realSec: 70 * 60 })],
+      goal: expect.objectContaining({ goal: null, status: null }),
     })
     expect(o.days.slice(0, 2).map((d) => [d.real, d.isToday])).toEqual([
       [1800, true],

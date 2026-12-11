@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { listCategories } from '../data/categories'
 import { db } from '../data/db'
+import { GENERAL_GOAL, setRecurringGoal } from '../data/goals'
 import {
   archiveTask,
   createProject,
@@ -200,4 +201,26 @@ describe('Écran Bilan par période (lot 27)', () => {
       { timeout: 8000 },
     )
   }, 15000)
+})
+
+describe('Objectifs dans le Bilan (lot 28)', () => {
+  it('sous « Par projet », repliés : le compte ; dépliés : une ligne par objectif', async () => {
+    const { ballade } = await setup()
+    await setRecurringGoal(GENERAL_GOAL, WEEK, 5 * H)
+    await setRecurringGoal(ballade.id, WEEK, 2 * H)
+    renderApp('/bilan')
+    const panel = await screen.findByRole('region', { name: labels.goals.panel })
+    const byProject = screen.getByRole('region', { name: labels.report.byProject })
+    // Placé après « Par projet ».
+    expect(byProject.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const toggle = within(panel).getByRole('button', { expanded: false })
+    expect(toggle).toHaveTextContent(labels.goals.summaryWeek(1, 2))
+    expect(within(panel).queryAllByTestId('goal-row')).toHaveLength(0)
+    await userEvent.click(toggle)
+    expect(
+      within(panel)
+        .getAllByTestId('goal-row')
+        .map((r) => r.textContent),
+    ).toEqual([`${labels.goals.general}4:00 / 5:00`, 'Ballade✓ 3:00 / 2:00'])
+  })
 })

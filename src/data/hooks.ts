@@ -1,3 +1,4 @@
+import { getGoalsReport } from './goals'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getLastExportAt } from './backup'
 import { listCategories, listCategoryRows } from './categories'
@@ -164,4 +165,12 @@ export function useDayTasks(day: Day, now: Timestamp) {
 
 export function useDaySessions(day: Day, now: Timestamp) {
   return useLiveQuery(() => listDaySessions(day, now), [day, now])
+}
+
+// Lot 28 : objectifs.
+export function useGoalsReport(period: Period, now: Timestamp) {
+  return useLiveQuery(
+    () => getGoalsReport(period, now),
+    [period.kind, period.start, period.end, now],
+  )
 }

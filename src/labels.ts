@@ -533,6 +533,42 @@ export const labels = {
     checked: (n: number) => `${n} ${plural(n, 'cochée', 'cochées')}`,
   },
 
+  // Lot 28 : objectifs de temps par semaine (indicatifs, jamais rouges).
+  goals: {
+    general: 'Toute ta musique',
+    // Création et modification d'un projet.
+    projectField: 'Objectif par semaine (facultatif)',
+    weekRow: 'Objectif de la semaine',
+    setOne: 'Pas d’objectif · touche pour en fixer un',
+    none: 'Pas d’objectif',
+    noneThisWeek: 'Pas d’objectif cette semaine',
+    goal: (goal: string) => `Objectif ${goal}`,
+    reached: (real: string, goal: string) => `✓ Objectif atteint · ${real} sur ${goal}`,
+    onTrack: (real: string) => `réel ${real} · ton prévu y arrive`,
+    short: (real: string, missing: string) => `réel ${real} · il manque ${missing} au prévu`,
+    nothingPlanned: (real: string) => `réel ${real} · rien de prévu`,
+    missed: (real: string) => `réel ${real}`,
+    thisWeek: 'cette semaine',
+    edit: (name: string) => `Objectif de ${name}`,
+    sheetTitle: (name: string) => `Objectif · ${name}`,
+    allWeeks: 'Toutes les semaines',
+    allWeeksHint: 'À partir de cette semaine',
+    onlyThisWeek: 'Cette semaine seulement',
+    onlyHint: '— = comme d’habitude · 0:00 = pas d’objectif',
+    // Bilan
+    panel: 'Objectifs',
+    summaryWeek: (n: number, total: number) =>
+      `${n} sur ${total} ${plural(n, 'atteint', 'atteints')}`,
+    summaryWeeks: (n: number, total: number) =>
+      `${n} ${plural(n, 'semaine', 'semaines')} sur ${total} ${plural(n, 'atteinte', 'atteintes')}`,
+    weekShort: (real: string, goal: string, reached: boolean) =>
+      `${reached ? '✓ ' : ''}${real} / ${goal}`,
+    weeksShort: (n: number, total: number) => `${n} / ${total} sem.`,
+    legendReached: 'Atteint',
+    legendMissed: 'Pas atteint',
+    legendCurrent: 'En cours',
+  },
+
   report: {
     empty: 'Rien de prévu ni de travaillé sur cette période pour l’instant.',
     real: 'Réel',

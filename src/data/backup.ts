@@ -26,10 +26,11 @@ const REQUIRED: Record<string, string[]> = {
   meta: ['key', 'value'],
   feedbacks: ['id', 'text', 'screen', 'kind', 'createdAt', 'sentAt'],
   categories: ['id', 'name', 'order', 'archivedAt', 'createdAt'],
+  goals: ['key', 'weekStart', 'kind', 'durationSec'],
 }
 const TABLES = Object.keys(REQUIRED)
 /** Tables ajoutées après la v1 : absentes des anciennes sauvegardes = vides. */
-const ADDED_LATER = new Set(['feedbacks', 'categories'])
+const ADDED_LATER = new Set(['feedbacks', 'categories', 'goals'])
 
 export interface BackupFile {
   app: typeof BACKUP_APP

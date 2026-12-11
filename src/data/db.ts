@@ -4,6 +4,8 @@ import type {
   Category,
   DailyBudget,
   Feedback,
+  Goal,
+  GoalKind,
   ManualEntry,
   Meta,
   Project,
@@ -34,6 +36,7 @@ export class PianoDB extends Dexie {
   meta!: EntityTable<Meta, 'key'>
   feedbacks!: EntityTable<Feedback, 'id'>
   categories!: EntityTable<Category, 'id'>
+  goals!: Table<Goal, [string, string, GoalKind]>
 
   constructor(name: string = DB_NAME) {
     super(name)
@@ -69,6 +72,8 @@ export class PianoDB extends Dexie {
         await tx.table('sections').bulkPut(migrated.sections)
         await tx.table('projects').bulkPut(migrated.projects)
       })
+    // Lot 28 : objectifs par semaine (nouvelle table, rien ne bouge).
+    this.version(4).stores({ goals: '[key+weekStart+kind], key' })
     // Base neuve : les deux catégories de départ.
     this.on('populate', (tx) => tx.table('categories').bulkAdd(defaultCategories(Date.now())))
   }

@@ -1,3 +1,4 @@
+import { GENERAL_GOAL, effectiveGoal, listGoals, weekGoal, type WeekGoal } from './goals'
 import { toDay, weekDays } from './dates'
 import { db } from './db'
 import { formatDuration, sumNullable } from './durations'
@@ -173,6 +174,8 @@ export interface WeekProjectRow {
   color: ProjectColor
   planned: DurationSec | null
   real: DurationSec | null
+  /** Lot 28 : objectif du projet cette semaine. */
+  goal: WeekGoal
 }
 
 export interface WeekOverview {
@@ -181,6 +184,8 @@ export interface WeekOverview {
     real: DurationSec | null
     /** Lot 26 : temps réel par catégorie (seulement celles qui ont du temps). */
     categories: CategoryShare[]
+    /** Lot 28 : objectif de toute la musique cette semaine. */
+    goal: WeekGoal
   }
   days: WeekDayRow[]
   projects: WeekProjectRow[]
@@ -234,21 +239,31 @@ export async function getWeekOverview(weekStart: WeekStart, now: Timestamp): Pro
   // Lot 24 : le prévu d'un projet = somme des temps prévus de ses tâches, jour par jour
   // (le prévu par projet saisi à la main n'est plus utilisé ; les données restent en base).
   const plannedByProject = await plannedSecByProject(plans)
+  const goals = await listGoals()
+  const finished = days[6] < todayDay
   const projects: WeekProjectRow[] = []
   for (const { project, color, archived } of await listProjects()) {
     const planned = plannedByProject.get(project.id) ?? null
     const realSec = real.byProject.get(project.id) ?? null
     // Lot 14 : un projet archivé n'apparaît que s'il a du prévu ou du réel cette semaine.
     if (archived && planned === null && realSec === null) continue
-    projects.push({ project, color, planned, real: realSec })
+    const goal = weekGoal(effectiveGoal(goals, project.id, weekStart), realSec, planned, finished)
+    projects.push({ project, color, planned, real: realSec, goal })
   }
   const plannedTotal = sumNullable(projects.map((p) => p.planned))
+  const weekReal = sumNullable(dayRows.map((d) => d.real))
 
   return {
     week: {
       budget: budget.total,
-      real: sumNullable(dayRows.map((d) => d.real)),
+      real: weekReal,
       categories: await realByCategory(await listRealEntries(days, now)),
+      goal: weekGoal(
+        effectiveGoal(goals, GENERAL_GOAL, weekStart),
+        weekReal,
+        plannedTotal,
+        finished,
+      ),
     },
     days: dayRows,
     projects,

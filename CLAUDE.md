@@ -38,7 +38,7 @@ Avant chaque ticket, lire : ce fichier, `docs/brief.md` (règles métier R1–R2
 - Une section ou une tâche ne peut être supprimée (vraie suppression) que si aucun temps n'y est enregistré (lot 3) ; sinon on l'archive.
 - Toute écriture multi-tables passe par `db.transaction('rw', ...)`.
 
-## Modèle de données (Dexie, version 3 : table `feedbacks` ajoutée au lot 20, `categories` au lot 26)
+## Modèle de données (Dexie, version 4 : table `feedbacks` ajoutée au lot 20, `categories` au lot 26, `goals` au lot 28)
 | Table | Clé / index | Champs |
 |---|---|---|
 | `projects` | `id`, `deletedAt` | `name`, `startDate: string\|null`, `endDate: string\|null`, `deletedAt: number\|null`, `archivedAt?: number\|null` (lot 14, non indexé), `color?: 'c0'…'c11'` (lot 26, non indexé ; absente des anciennes données = attribuée à la mise à jour), `createdAt` |
@@ -55,12 +55,14 @@ Avant chaque ticket, lire : ce fichier, `docs/brief.md` (règles métier R1–R2
 | `meta` | `key` | `value` (ex. `lastExportAt`) |
 | `feedbacks` | `id`, `createdAt` | `text`, `screen: 'session'\|'week'\|'projects'\|'report'\|'more'\|'other'\|null`, `kind: 'idea'\|'problem'\|'other'\|null`, `createdAt`, `sentAt: number\|null` (`null` = en attente d'envoi) — lot 20, incluse dans la sauvegarde |
 | `categories` | `id` | `name`, `order`, `archivedAt: number\|null`, `createdAt` — lot 26 ; Piano et Table créées à la mise à jour (sections « table » → Table), gérées dans Plus › Catégories, incluse dans la sauvegarde |
+| `goals` | `[key+weekStart+kind]`, `key` | `key: 'general'\|projectId`, `weekStart`, `kind: 'from'\|'week'`, `durationSec: number\|null` — lot 28 : objectif par semaine ; `from` = toutes les semaines à partir de `weekStart` (pas de rétroactivité), `week` = cette semaine seulement (0 = pas d'objectif cette semaine) ; incluse dans la sauvegarde |
 
 Règles de calcul de référence :
 - Temps d'une tâche dans une session = `correctedDurationSec` si non `null`, sinon somme de ses segments.
 - **Temps réel** (tâche, projet, jour, semaine) = temps des sessions (rattaché à `session.day`) + saisies a posteriori (`manualEntries.day`), **y compris** tâches archivées et projets supprimés. Le temps de chaque catégorie de section (lot 26) compte dans le réel ; la part par catégorie s'affiche seulement sur l'Avancement de la semaine et dans le Bilan (quand au moins 2 catégories ont du temps). Archiver une catégorie ne change rien aux sections ni au temps ; la dernière catégorie active ne s'archive pas.
 - Un seul segment ouvert (`endedAt = null`) dans toute la base. Une seule session en cours à la fois.
 - Prévu initial / revu des sections : retiré avec le Planning au lot 25 (Adele planifie le long terme sur papier).
+- Objectifs (lot 28) : « atteint » seulement sur le temps réel de la semaine (lundi → dimanche) ; sinon « ton prévu y arrive », « il manque x au prévu » ou « rien de prévu » ; jamais de rouge. Séparés du budget ; le filtre par catégorie du Bilan ne s'y applique pas.
 
 Toute la logique métier vit dans `src/data/` (fonctions pures + accès Dexie), testée. Les composants n'implémentent aucune règle de calcul.
 

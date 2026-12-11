@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
+import { DurationInput } from '../components/DurationInput'
 import { Screen } from '../components/Screen'
 import { Sheet } from '../components/Sheet'
 import { useToast } from '../components/Toast'
@@ -46,6 +47,8 @@ interface Form {
   endDate: string
   /** Lot 26 : `null` = couleur automatique (la moins utilisée par les projets en cours). */
   color: ProjectColor | null
+  /** Lot 28 : objectif par semaine (`null` = aucun), à partir de cette semaine. */
+  goal: DurationSec | null
   sections: SectionRow[]
 }
 /** Feuille ouverte : une section (`null` = nouvelle) ou une tâche. */
@@ -60,6 +63,7 @@ function fromDraft(d: ProjectDraft): Form {
     startDate: d.startDate ?? '',
     endDate: d.endDate ?? '',
     color: d.color ?? null,
+    goal: d.goal ?? null,
     sections: d.sections.map((s) => ({
       key: key(),
       id: s.id,
@@ -86,6 +90,7 @@ function toDraft(form: Form, id?: string): ProjectDraft {
     startDate: form.startDate || null,
     endDate: form.endDate || null,
     color: form.color ?? undefined,
+    goal: form.goal,
     sections: form.sections
       .filter((s) => !s.removed)
       .map((s) => ({
@@ -100,7 +105,14 @@ function toDraft(form: Form, id?: string): ProjectDraft {
   }
 }
 
-const NEW_FORM: Form = { name: '', startDate: '', endDate: '', color: null, sections: [] }
+const NEW_FORM: Form = {
+  name: '',
+  startDate: '',
+  endDate: '',
+  color: null,
+  goal: null,
+  sections: [],
+}
 
 const hasTime = (t: TaskRow) => t.realSec !== null
 const sectionHasTime = (s: SectionRow) => s.archivedTasksHaveTime || s.tasks.some(hasTime)
@@ -259,6 +271,16 @@ export function ProjectEditorScreen() {
         </div>
       </div>
       {fieldError('endBeforeStart')}
+
+      {/* Lot 28 : objectif par semaine, à partir de cette semaine. */}
+      <div className="mt-3.5 flex items-center justify-between gap-3">
+        <span className="text-[13px] font-semibold text-muted">{labels.goals.projectField}</span>
+        <DurationInput
+          value={form.goal}
+          label={labels.goals.projectField}
+          onCommit={(goal) => update((f) => ({ ...f, goal }))}
+        />
+      </div>
 
       <ColorPicker
         value={shownColor}

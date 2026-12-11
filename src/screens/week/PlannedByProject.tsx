@@ -1,7 +1,10 @@
+import { ChevronIcon } from '../../components/icons'
 import { projectBg, ui } from '../../components/ui'
 import { formatDuration } from '../../data/durations'
 import { formatGap, type WeekOverview } from '../../data/week'
 import { labels } from '../../labels'
+import { GoalTag } from '../goals/GoalTag'
+import { goalStatusText } from '../goals/goalText'
 
 const t = labels.week
 
@@ -11,10 +14,21 @@ const t = labels.week
  * découpée par projet, le reste du budget en « Libre ». Rouge seulement si le prévu dépasse
  * le budget de la semaine (R12).
  */
-export function PlannedByProject({ overview }: { overview: WeekOverview }) {
+export function PlannedByProject({
+  overview,
+  onEditGoal,
+}: {
+  overview: WeekOverview
+  /** Lot 28 : toucher un projet ouvre le réglage de son objectif. */
+  onEditGoal: (projectId: string) => void
+}) {
   const { projects, plannedTotal, plannedOverBudget, week } = overview
   const budget = week.budget
   const rows = projects.filter((p) => (p.planned ?? 0) > 0)
+  // Lot 28 : un projet avec un objectif apparaît même sans temps prévu.
+  const listed = projects.filter(
+    (p) => (p.planned ?? 0) > 0 || p.goal.goal !== null || p.goal.override !== null,
+  )
   const free = budget !== null && !plannedOverBudget ? budget - (plannedTotal ?? 0) : null
   const scale = Math.max(budget ?? 0, plannedTotal ?? 0)
   const width = (sec: number) => `${(sec / scale) * 100}%`
@@ -56,21 +70,47 @@ export function PlannedByProject({ overview }: { overview: WeekOverview }) {
           </div>
         )}
 
-        {rows.length === 0 ? (
-          <p className={`${ui.fact} mt-2`}>{t.noPlannedTime}</p>
-        ) : (
+        {rows.length === 0 && <p className={`${ui.fact} mt-2`}>{t.noPlannedTime}</p>}
+        {listed.length > 0 && (
           <ul className="mt-2.5">
-            {rows.map(({ project, color, planned }) => (
-              <li key={project.id} className="flex items-center gap-2 py-1 text-sm">
-                <i
-                  className={`size-2.5 shrink-0 rounded-[3px] ${projectBg[color]}`}
-                  aria-hidden="true"
-                />
-                <span className="min-w-0 flex-1 truncate">{project.name}</span>
-                <span className="font-semibold tabular-nums">{formatDuration(planned)}</span>
-              </li>
-            ))}
-            {free !== null && (
+            {listed.map(({ project, color, planned, real, goal }) => {
+              const status = goalStatusText(goal, real, true)
+              return (
+                <li key={project.id}>
+                  <button
+                    type="button"
+                    onClick={() => onEditGoal(project.id)}
+                    aria-label={labels.goals.edit(project.name)}
+                    className="flex min-h-11 w-full items-start gap-2 py-1.5 text-left text-sm"
+                  >
+                    <i
+                      className={`mt-[5px] size-2.5 shrink-0 rounded-[3px] ${projectBg[color]}`}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex justify-between gap-2">
+                        <span className="truncate">{project.name}</span>
+                        <span className="font-semibold tabular-nums">
+                          {formatDuration(planned)}
+                        </span>
+                      </span>
+                      {status && (
+                        <span
+                          className={`block text-[13px] tabular-nums ${goal.status === 'reached' ? 'font-bold text-felt' : 'text-muted'}`}
+                        >
+                          {status}
+                          {goal.override !== null && <GoalTag />}
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-muted" aria-hidden="true">
+                      <ChevronIcon />
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+            {free !== null && rows.length > 0 && (
               <li className="flex items-center gap-2 py-1 text-sm text-muted">
                 <i className="size-2.5 shrink-0 rounded-[3px] bg-line" aria-hidden="true" />
                 <span className="flex-1">{t.free}</span>

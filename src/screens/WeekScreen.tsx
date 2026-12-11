@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Bar } from '../components/Bar'
 import { DurationInput } from '../components/DurationInput'
@@ -9,13 +10,23 @@ import { useNow } from '../components/useNow'
 import { WeekNav } from '../components/WeekNav'
 import { addWeeks, formatDayLabel, formatDayShort, today, weekStart } from '../data/dates'
 import { formatDuration } from '../data/durations'
+import { GENERAL_GOAL, saveGoalSheet } from '../data/goals'
+import { periodTitle, slidingPeriod } from '../data/period'
 import { useWeekOverview } from '../data/hooks'
 import { formatRemaining, setDailyBudget, type WeekOverview } from '../data/week'
 import type { WeekStart } from '../data/types'
 import { labels } from '../labels'
+import { GoalSheet } from './goals/GoalSheet'
+import { GoalRow } from './goals/GoalRow'
 import { PlannedByProject } from './week/PlannedByProject'
 
-function ProgressPanel({ week }: { week: WeekOverview['week'] }) {
+function ProgressPanel({
+  week,
+  onEditGoal,
+}: {
+  week: WeekOverview['week']
+  onEditGoal: () => void
+}) {
   const rest = formatRemaining(week.real, week.budget)
   return (
     <div className={ui.panel}>
@@ -32,6 +43,14 @@ function ProgressPanel({ week }: { week: WeekOverview['week'] }) {
         {rest ? <Remaining status={rest} /> : labels.week.enterBudget}
       </p>
       <CategorySplit shares={week.categories} />
+      {/* Lot 28 : objectif de toute la musique ; le toucher ouvre son réglage. */}
+      <GoalRow
+        goal={week.goal}
+        real={week.real}
+        name={labels.goals.general}
+        onEdit={onEditGoal}
+        className="mt-2.5 border-t border-line pt-2.5"
+      />
     </div>
   )
 }
@@ -94,6 +113,16 @@ export function WeekScreen() {
   const ws = params.get('w') ?? weekStart(today())
   const now = useNow(30_000)
   const overview = useWeekOverview(ws, now)
+  const [editing, setEditing] = useState<string | null>(null)
+  const edited =
+    overview && editing
+      ? editing === GENERAL_GOAL
+        ? { name: labels.goals.general, goal: overview.week.goal }
+        : (() => {
+            const row = overview.projects.find((p) => p.project.id === editing)
+            return row && { name: row.project.name, goal: row.goal }
+          })()
+      : undefined
 
   return (
     <Screen title={labels.tabs.week}>
@@ -103,14 +132,27 @@ export function WeekScreen() {
       />
       {overview && (
         <>
-          <ProgressPanel week={overview.week} />
+          <ProgressPanel week={overview.week} onEditGoal={() => setEditing(GENERAL_GOAL)} />
           <DailyBudgets overview={overview} ws={ws} />
-          <PlannedByProject overview={overview} />
+          <PlannedByProject overview={overview} onEditGoal={setEditing} />
         </>
       )}
       <Link to="/revue" className={`${ui.link} block`}>
         {labels.week.review}
       </Link>
+      {editing && edited && (
+        <GoalSheet
+          name={edited.name}
+          weekTitle={periodTitle(slidingPeriod('week', ws))}
+          recurring={edited.goal.recurring}
+          override={edited.goal.override}
+          onClose={() => setEditing(null)}
+          onSave={async (recurring, override) => {
+            setEditing(null)
+            await saveGoalSheet(editing, ws, edited.goal, recurring, override)
+          }}
+        />
+      )}
     </Screen>
   )
 }
