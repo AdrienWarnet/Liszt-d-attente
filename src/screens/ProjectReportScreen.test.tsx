@@ -24,10 +24,12 @@ beforeEach(async () => {
 })
 afterEach(() => vi.useRealTimers())
 
-const periodChip = (name: string) =>
-  within(screen.getByRole('group', { name: labels.report.periods.label })).getByRole('button', {
-    name,
-  })
+const choosePeriod = async (name: string) => {
+  await userEvent.click(screen.getByRole('button', { name: /changer la période/ }))
+  const sheet = screen.getByRole('dialog')
+  await userEvent.click(within(sheet).getByRole('button', { name }))
+  await userEvent.click(within(sheet).getByRole('button', { name: labels.report.periods.show }))
+}
 
 describe('Écran Bilan d’un projet (6.5, revu au lot 27)', () => {
   it('depuis la fiche : toute la vie du projet, travaillé face au prévu, sections et avancement', async () => {
@@ -46,8 +48,11 @@ describe('Écran Bilan d’un projet (6.5, revu au lot 27)', () => {
     await userEvent.click(await screen.findByRole('link', { name: labels.projects.report }))
     expect(router.state.location.pathname).toBe(`/projets/${p.id}/bilan`)
     expect(await screen.findByText(labels.report.workedFor('1:30'))).toBeInTheDocument()
-    expect(periodChip(labels.report.periods.all)).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText(labels.report.periods.allTitle)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: labels.report.periods.change(labels.report.periods.allTitle),
+      }),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: labels.report.seeAll })).toBeNull()
     // Du 3 au 11 nov. : un jour par ligne.
     const rows = screen.getByRole('region', { name: labels.report.rows.day })
@@ -62,11 +67,11 @@ describe('Écran Bilan d’un projet (6.5, revu au lot 27)', () => {
     expect(sections).toHaveTextContent(labels.day.archived)
     expect(sections).toHaveTextContent(labels.report.noProgress)
 
-    await userEvent.click(periodChip(labels.report.periods.month))
+    await choosePeriod(labels.report.periods.month)
     expect(await screen.findByText('Novembre 2026')).toBeInTheDocument()
     expect(await screen.findByRole('region', { name: labels.report.rows.week })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: labels.report.seeAll }))
-    expect(periodChip(labels.report.periods.all)).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByText(labels.report.periods.allTitle)).toBeInTheDocument()
   })
 
   it('projet sans aucune donnée : « — », pas de prévu, rien de travaillé', async () => {

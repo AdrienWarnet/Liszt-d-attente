@@ -56,10 +56,15 @@ const expectTile = (label: string, value: string) =>
       value,
     ),
   )
-const periodChip = (name: string) =>
-  within(screen.getByRole('group', { name: labels.report.periods.label })).getByRole('button', {
-    name,
-  })
+/** Lot 27 : le titre de la période ouvre une feuille (période, catégories), « Afficher » valide. */
+const openPicker = async () =>
+  userEvent.click(await screen.findByRole('button', { name: /changer la période/ }))
+const choosePeriod = async (name: string) => {
+  await openPicker()
+  const sheet = screen.getByRole('dialog')
+  await userEvent.click(within(sheet).getByRole('button', { name }))
+  await userEvent.click(within(sheet).getByRole('button', { name: labels.report.periods.show }))
+}
 
 describe('Écran Bilan par période (lot 27)', () => {
   it('semaine vide : message, pas de tableau de bord', async () => {
@@ -73,7 +78,13 @@ describe('Écran Bilan par période (lot 27)', () => {
     await setup()
     renderApp('/bilan')
     const chart = await screen.findByRole('region', { name: labels.report.byColumn.day })
-    expect(periodChip(labels.report.periods.week)).toHaveAttribute('aria-pressed', 'true')
+    // Une seule ligne « ‹ Semaine du 9 nov. ▾ › » : pas de rangée de boutons de période.
+    expect(screen.queryByRole('group', { name: labels.report.periods.label })).toBeNull()
+    await openPicker()
+    expect(
+      within(screen.getByRole('dialog')).getByRole('button', { name: labels.report.periods.week }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: labels.common.cancel }))
     await expectTile(labels.report.real, '4:00')
     await expectTile(labels.report.budget, '2:30')
     expect(document.body).not.toHaveTextContent(/au-dessus du budget|sous le budget|sur le budget/)
@@ -91,7 +102,7 @@ describe('Écran Bilan par période (lot 27)', () => {
   it('mois : par semaine ou par jour, ‹ › change de mois', async () => {
     await setup()
     renderApp('/bilan')
-    await userEvent.click(await screen.findByRole('button', { name: labels.report.periods.month }))
+    await choosePeriod(labels.report.periods.month)
     expect(screen.getByText('Novembre 2026')).toBeInTheDocument()
     expect(
       await screen.findByRole('region', { name: labels.report.byColumn.week }),
@@ -103,7 +114,13 @@ describe('Écran Bilan par période (lot 27)', () => {
     await userEvent.click(screen.getByRole('button', { name: labels.report.periods.previous }))
     expect(screen.getByText('Octobre 2026')).toBeInTheDocument()
     expect(await screen.findByText(labels.report.empty)).toBeInTheDocument()
-    await userEvent.click(periodChip(labels.report.periods.year))
+    await choosePeriod(labels.report.periods.quarter)
+    expect(screen.getByText('4e trimestre 2026')).toBeInTheDocument()
+    // Trimestre : le mois sous sa première semaine, pas des numéros de jour (retour d'Adele).
+    const quarter = await screen.findByRole('region', { name: labels.report.byColumn.week })
+    for (const m of ['oct.', 'nov.', 'déc.'])
+      expect(within(quarter).getByText(m)).toBeInTheDocument()
+    await choosePeriod(labels.report.periods.year)
     expect(screen.getByText('2026')).toBeInTheDocument()
     expect(
       await screen.findByRole('region', { name: labels.report.byColumn.month }),
@@ -113,9 +130,12 @@ describe('Écran Bilan par période (lot 27)', () => {
   it('dates libres : deux champs de date', async () => {
     await setup()
     renderApp('/bilan')
-    await userEvent.click(await screen.findByRole('button', { name: labels.report.periods.custom }))
+    await openPicker()
+    await userEvent.click(screen.getByRole('button', { name: labels.report.periods.custom }))
     expect(screen.getByLabelText(labels.report.periods.from)).toHaveValue('2026-10-12')
     expect(screen.getByLabelText(labels.report.periods.to)).toHaveValue('2026-11-10')
+    await userEvent.click(screen.getByRole('button', { name: labels.report.periods.show }))
+    expect(screen.getByText('Du 12 oct. au 10 nov.')).toBeInTheDocument()
     await expectTile(labels.report.real, '4:00')
   })
 
@@ -141,22 +161,24 @@ describe('Écran Bilan par période (lot 27)', () => {
     const [, table] = await listCategories()
     await db.sections.update(s2.id, { categoryId: table.id })
     renderApp('/bilan')
-    const filter = await screen.findByRole('group', { name: labels.report.filter.label })
+    await openPicker()
+    const filter = screen.getByRole('group', { name: labels.report.filter.label })
     await userEvent.click(within(filter).getByRole('button', { name: 'Table' }))
     expect(within(filter).getByRole('button', { name: 'Table' })).toHaveAttribute(
       'aria-pressed',
       'false',
     )
-    expect(screen.getByText(labels.report.filter.note('Piano'))).toBeInTheDocument()
-    await expectTile(labels.report.real, '3:00')
-    await expectTile(labels.report.budget, '2:30')
-    await vi.waitFor(() => expect(screen.getAllByTestId('report-project')).toHaveLength(1))
     // Piano ne peut pas être décoché : au moins une catégorie reste affichée.
     await userEvent.click(within(filter).getByRole('button', { name: 'Piano' }))
     expect(within(filter).getByRole('button', { name: 'Piano' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
+    await userEvent.click(screen.getByRole('button', { name: labels.report.periods.show }))
+    expect(screen.getByText(labels.report.filter.note('Piano'))).toBeInTheDocument()
+    await expectTile(labels.report.real, '3:00')
+    await expectTile(labels.report.budget, '2:30')
+    await vi.waitFor(() => expect(screen.getAllByTestId('report-project')).toHaveLength(1))
     expect(localStorage.getItem(REPORT_FILTER_STORAGE_KEY)).toContain(table.id)
     cleanup()
     renderApp('/bilan')

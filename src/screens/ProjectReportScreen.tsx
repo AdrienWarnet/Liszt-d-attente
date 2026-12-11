@@ -1,4 +1,5 @@
 import { useParams, useSearchParams } from 'react-router'
+import { FilterNote } from '../components/CategoryFilter'
 import { PeriodNav, PeriodPicker } from '../components/PeriodPicker'
 import { Screen } from '../components/Screen'
 import { ui } from '../components/ui'
@@ -232,7 +233,6 @@ export function ProjectReportScreen() {
     )
 
   const period = report?.period ?? requested
-  const shownCategories = categories.filter((c) => !hidden.includes(c.id))
 
   return (
     <Screen
@@ -247,11 +247,7 @@ export function ProjectReportScreen() {
       ) : (
         <PeriodPicker kinds={KINDS} state={state} period={period} onChange={(s) => write(s)} />
       )}
-      {hidden.length > 0 && categories.length > 1 && (
-        <p className="mb-1 text-[13px] font-semibold text-felt">
-          {words.filter.projectNote(shownCategories.map((c) => c.name).join(', '))}
-        </p>
-      )}
+      <FilterNote categories={categories} hidden={hidden} note={words.filter.projectNote} />
       {report && (
         <>
           <Content report={report} />

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Bar } from '../components/Bar'
-import { CategoryFilter } from '../components/CategoryFilter'
+import { FilterNote } from '../components/CategoryFilter'
 import { CategorySplit } from '../components/CategorySplit'
 import { ColumnChart } from '../components/ColumnChart'
 import { ChevronIcon } from '../components/icons'
@@ -188,8 +188,14 @@ export function ReportScreen() {
 
   return (
     <Screen title={labels.tabs.review}>
-      <PeriodPicker kinds={KINDS} state={state} period={period} onChange={change} />
-      <CategoryFilter categories={categories} hidden={hidden} onChange={setHidden} />
+      <PeriodPicker
+        kinds={KINDS}
+        state={state}
+        period={period}
+        onChange={change}
+        filter={{ categories, hidden, onChange: setHidden }}
+      />
+      <FilterNote categories={categories} hidden={hidden} note={labels.report.filter.note} />
       {report?.isEmpty && (
         <p className="px-2.5 py-10 text-center leading-normal text-muted">{labels.report.empty}</p>
       )}

@@ -118,6 +118,10 @@ export function periodColumns(period: Period, granularity: Granularity): PeriodC
     return cols
   }
   if (granularity === 'week') {
+    // Hors « Mois » (trimestre, dates libres), un numéro de jour seul ne dit rien (retour
+    // d'Adele) : on écrit le mois sous la première semaine de chaque mois (celle dont le
+    // jeudi tombe dans ce mois), les autres colonnes restent sans étiquette.
+    let lastMonth = ''
     for (let d = period.start; d <= period.end;) {
       let end = addDays(weekStart(d), 6)
       if (end > period.end) end = period.end
@@ -126,9 +130,11 @@ export function periodColumns(period: Period, granularity: Granularity): PeriodC
         start: d,
         end,
         label:
-          period.kind === 'month' && end !== d
-            ? `${dayOfMonth(d)}–${dayOfMonth(end)}`
-            : String(dayOfMonth(d)),
+          period.kind === 'month'
+            ? end !== d
+              ? `${dayOfMonth(d)}–${dayOfMonth(end)}`
+              : String(dayOfMonth(d))
+            : monthLabel(d, end),
         rowLabel:
           end === d
             ? formatDayMonth(d)
@@ -140,6 +146,15 @@ export function periodColumns(period: Period, granularity: Granularity): PeriodC
       d = addDays(end, 1)
     }
     return cols
+
+    function monthLabel(start: Day, end: Day): string {
+      const thursday = addDays(weekStart(start), 3)
+      const ref = thursday < start ? start : thursday > end ? end : thursday
+      const month = ref.slice(0, 7)
+      if (month === lastMonth) return ''
+      lastMonth = month
+      return monthShort.format(parseDay(ref))
+    }
   }
   for (let d = period.start; d <= period.end;) {
     const date = parseDay(d)

@@ -556,6 +556,8 @@ export const labels = {
       next: 'Période suivante',
       from: 'Du',
       to: 'Au',
+      change: (title: string) => `${title} : changer la période`,
+      show: 'Afficher',
     },
     granularity: { label: 'Une barre', day: 'Par jour', week: 'Par semaine' },
     byColumn: { day: 'Par jour', week: 'Par semaine', month: 'Par mois' },
