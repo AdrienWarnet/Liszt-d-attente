@@ -274,10 +274,10 @@ export function ProjectEditorScreen() {
 
       {/* Lot 28 : objectif par semaine, à partir de cette semaine. */}
       <div className="mt-3.5 flex items-center justify-between gap-3">
-        <span className="text-[13px] font-semibold text-muted">{labels.goals.projectField}</span>
+        <span className="text-[13px] font-semibold text-muted">{labels.goals.field}</span>
         <DurationInput
           value={form.goal}
-          label={labels.goals.projectField}
+          label={labels.goals.field}
           onCommit={(goal) => update((f) => ({ ...f, goal }))}
         />
       </div>

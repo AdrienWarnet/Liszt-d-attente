@@ -46,7 +46,7 @@ export function GoalsPanel({ rows, single }: { rows: GoalReportRow[]; single: bo
         <>
           <ul className="mt-2">
             {rows.map((r) => {
-              const fill = r.color ? projectBg[r.color] : 'bg-felt'
+              const fill = r.color ? projectBg[r.color] : r.category ? 'bg-muted' : 'bg-felt'
               const last = r.weeks[r.weeks.length - 1]
               const reached = single && last.reached
               return (
@@ -58,7 +58,7 @@ export function GoalsPanel({ rows, single }: { rows: GoalReportRow[]; single: bo
                   <div className="flex min-h-7 items-center gap-2 text-sm">
                     <i className={`size-2.5 shrink-0 rounded-[3px] ${fill}`} aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate font-semibold">
-                      {r.project ? r.project.name : t.general}
+                      {r.project?.name ?? r.category?.name ?? t.general}
                       {r.deleted && (
                         <span className="font-normal text-muted"> {labels.day.deleted}</span>
                       )}

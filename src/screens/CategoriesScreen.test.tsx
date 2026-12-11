@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { archiveCategory, ensureCategories, listCategories } from '../data/categories'
+import { db } from '../data/db'
 import { createProject, createSection } from '../data/projects'
 import { labels } from '../labels'
 import { clearDb, renderApp } from '../test/renderApp'
@@ -59,5 +60,26 @@ describe('Plus › Catégories (lot 26)', () => {
     await userEvent.click(within(sheet()).getByRole('button', { name: t.archive }))
     expect(await within(sheet()).findByRole('alert')).toHaveTextContent(t.lastCategory)
     expect((await listCategories())[0].archivedAt).toBeNull()
+  })
+})
+
+describe('Objectif par semaine d’une catégorie (lot 30)', () => {
+  it('se règle dans la feuille de la catégorie ; prérempli ; affiché dans la liste', async () => {
+    renderApp('/plus/categories')
+    await userEvent.click(await screen.findByRole('button', { name: /^Piano/ }))
+    const goal = within(sheet()).getByLabelText(labels.goals.field)
+    expect(goal).toHaveValue('')
+    await userEvent.type(goal, '600')
+    await userEvent.tab()
+    await userEvent.click(within(sheet()).getByRole('button', { name: labels.common.save }))
+    expect(
+      await screen.findByRole('button', { name: new RegExp(labels.goals.perWeek('6:00')) }),
+    ).toBeInTheDocument()
+    const [piano] = await listCategories()
+    expect((await db.goals.toArray()).map((g) => [g.key, g.kind, g.durationSec])).toEqual([
+      [piano.id, 'from', 6 * 3600],
+    ])
+    await userEvent.click(screen.getByRole('button', { name: /^Piano/ }))
+    expect(within(sheet()).getByLabelText(labels.goals.field)).toHaveValue('6:00')
   })
 })

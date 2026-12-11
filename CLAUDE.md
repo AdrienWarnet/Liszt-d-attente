@@ -55,14 +55,14 @@ Avant chaque ticket, lire : ce fichier, `docs/brief.md` (règles métier R1–R2
 | `meta` | `key` | `value` (ex. `lastExportAt`) |
 | `feedbacks` | `id`, `createdAt` | `text`, `screen: 'session'\|'week'\|'projects'\|'report'\|'more'\|'other'\|null`, `kind: 'idea'\|'problem'\|'other'\|null`, `createdAt`, `sentAt: number\|null` (`null` = en attente d'envoi) — lot 20, incluse dans la sauvegarde |
 | `categories` | `id` | `name`, `order`, `archivedAt: number\|null`, `createdAt` — lot 26 ; Piano et Table créées à la mise à jour (sections « table » → Table), gérées dans Plus › Catégories, incluse dans la sauvegarde |
-| `goals` | `[key+weekStart+kind]`, `key` | `key: 'general'\|projectId`, `weekStart`, `kind: 'from'\|'week'`, `durationSec: number\|null` — lot 28 : objectif par semaine ; `from` = toutes les semaines à partir de `weekStart` (pas de rétroactivité), `week` = cette semaine seulement (0 = pas d'objectif cette semaine) ; incluse dans la sauvegarde |
+| `goals` | `[key+weekStart+kind]`, `key` | `key: 'general'\|projectId\|categoryId` (catégorie : lot 30), `weekStart`, `kind: 'from'\|'week'`, `durationSec: number\|null` — lot 28 : objectif par semaine ; `from` = toutes les semaines à partir de `weekStart` (pas de rétroactivité), `week` = cette semaine seulement (0 = pas d'objectif cette semaine) ; incluse dans la sauvegarde |
 
 Règles de calcul de référence :
 - Temps d'une tâche dans une session = `correctedDurationSec` si non `null`, sinon somme de ses segments.
 - **Temps réel** (tâche, projet, jour, semaine) = temps des sessions (rattaché à `session.day`) + saisies a posteriori (`manualEntries.day`), **y compris** tâches archivées et projets supprimés. Le temps de chaque catégorie de section (lot 26) compte dans le réel ; la part par catégorie s'affiche seulement sur l'Avancement de la semaine et dans le Bilan (quand au moins 2 catégories ont du temps). Archiver une catégorie ne change rien aux sections ni au temps ; la dernière catégorie active ne s'archive pas.
 - Un seul segment ouvert (`endedAt = null`) dans toute la base. Une seule session en cours à la fois.
 - Prévu initial / revu des sections : retiré avec le Planning au lot 25 (Adele planifie le long terme sur papier).
-- Objectifs (lot 28) : « atteint » seulement sur le temps réel de la semaine (lundi → dimanche) ; sinon « ton prévu y arrive », « il manque x au prévu » ou « rien de prévu » ; jamais de rouge. Séparés du budget ; le filtre par catégorie du Bilan ne s'y applique pas.
+- Objectifs (lot 28) : « atteint » seulement sur le temps réel de la semaine (lundi → dimanche) ; sinon « ton prévu y arrive », « il manque x au prévu » ou « rien de prévu » ; jamais de rouge. Séparés du budget ; le filtre par catégorie du Bilan ne s'y applique pas. Objectif d'un projet réglé à sa création et dans sa fiche ; d'une catégorie (lot 30) dans Plus › Catégories, état dans Semaine › Avancement ; « cette semaine seulement » depuis Semaine.
 
 Toute la logique métier vit dans `src/data/` (fonctions pures + accès Dexie), testée. Les composants n'implémentent aucune règle de calcul.
 

@@ -537,7 +537,9 @@ export const labels = {
   goals: {
     general: 'Toute ta musique',
     // Création et modification d'un projet.
-    projectField: 'Objectif par semaine (facultatif)',
+    field: 'Objectif par semaine (facultatif)',
+    categoryRow: (name: string) => `Objectif ${name}`,
+    perWeek: (goal: string) => `Objectif ${goal} par semaine`,
     weekRow: 'Objectif de la semaine',
     setOne: 'Pas d’objectif · touche pour en fixer un',
     none: 'Pas d’objectif',

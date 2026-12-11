@@ -13,6 +13,7 @@ export function GoalRow({
   goal,
   real,
   name,
+  title = labels.goals.weekRow,
   onEdit,
   className = '',
 }: {
@@ -20,6 +21,8 @@ export function GoalRow({
   real: DurationSec | null
   /** Ce que l'objectif concerne (« Toute ta musique », nom du projet), pour l'accessibilité. */
   name: string
+  /** Titre de la ligne (par défaut « Objectif de la semaine »). */
+  title?: string
   onEdit: () => void
   className?: string
 }) {
@@ -33,7 +36,7 @@ export function GoalRow({
     >
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">
-          {labels.goals.weekRow}
+          {title}
           {goal.override !== null && <GoalTag />}
         </span>
         <span

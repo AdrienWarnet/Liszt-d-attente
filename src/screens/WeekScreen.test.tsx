@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { listCategories, renameCategory } from '../data/categories'
 import { db } from '../data/db'
+import { setGoalFromThisWeek } from '../data/goals'
 import { createProject, createSection, createTask } from '../data/projects'
 import { addManualEntry } from '../data/sessions'
 import { planTaskOnDay } from '../data/week'
@@ -220,5 +221,23 @@ describe('Catégories (lot 26)', () => {
     await router.navigate('/semaine/jour/2026-11-09')
     await screen.findByTestId('day-real')
     expect(screen.queryByTestId('category-split')).toBeNull()
+  })
+})
+
+describe('Objectif par catégorie dans Avancement (lot 30)', () => {
+  it('ligne « Objectif Piano » avec son état ; la toucher ouvre sa feuille', async () => {
+    const p = await createProject({ name: 'Ballade' })
+    const task = await createTask((await createSection(p.id, 'Expo')).id, 'm. 1-35')
+    const [piano] = await listCategories()
+    await addManualEntry(task.id, '2026-11-09', 3600)
+    await setGoalFromThisWeek(piano.id, 2 * 3600, Date.now())
+    renderApp('/semaine')
+    const row = await screen.findByRole('button', { name: labels.goals.edit(piano.name) })
+    expect(row).toHaveTextContent(labels.goals.categoryRow(piano.name))
+    expect(row).toHaveTextContent('2:00 · réel 1:00 · rien de prévu')
+    await userEvent.click(row)
+    expect(within(screen.getByRole('dialog')).getByRole('heading')).toHaveTextContent(
+      labels.goals.sheetTitle(piano.name),
+    )
   })
 })

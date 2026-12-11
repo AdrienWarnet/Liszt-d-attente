@@ -272,7 +272,7 @@ describe('Objectif par semaine à la création (lot 28)', () => {
   it('saisi à la création : enregistré avec le projet ; vide : rien', async () => {
     renderApp('/projets/nouveau')
     await userEvent.type(await screen.findByLabelText(labels.projects.name), 'Nocturne')
-    const goal = screen.getByLabelText(labels.goals.projectField)
+    const goal = screen.getByLabelText(labels.goals.field)
     expect(goal).toHaveValue('')
     await userEvent.type(goal, '230')
     await userEvent.tab()
@@ -294,6 +294,6 @@ describe('Objectif par semaine à la création (lot 28)', () => {
     await userEvent.click(screen.getByRole('button', { name: labels.common.save }))
     await vi.waitFor(async () => expect(await db.goals.count()).toBe(1))
     await userEvent.click(screen.getByRole('link', { name: labels.projects.edit }))
-    expect(await screen.findByLabelText(labels.goals.projectField)).toHaveValue('1:00')
+    expect(await screen.findByLabelText(labels.goals.field)).toHaveValue('1:00')
   })
 })

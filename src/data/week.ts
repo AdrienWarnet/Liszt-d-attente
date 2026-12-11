@@ -2,7 +2,13 @@ import { GENERAL_GOAL, effectiveGoal, listGoals, weekGoal, type WeekGoal } from 
 import { toDay, weekDays } from './dates'
 import { db } from './db'
 import { formatDuration, sumNullable } from './durations'
-import { realByCategory, type CategoryShare } from './categories'
+import {
+  isCategoryActive,
+  listCategories,
+  realByCategory,
+  taskCategories,
+  type CategoryShare,
+} from './categories'
 import { byTaskOrder, isTaskAvailable, listProjects, type ProjectColor } from './projects'
 import {
   groupByProject,
@@ -11,7 +17,7 @@ import {
   type ProjectGroup,
   type TaskContext,
 } from './sessions'
-import type { Day, DurationSec, Project, Timestamp, WeekStart } from './types'
+import type { Category, Day, DurationSec, Project, Timestamp, WeekStart } from './types'
 import { labels } from '../labels'
 
 // ---------- Écarts et barres (R12) ----------
@@ -178,6 +184,14 @@ export interface WeekProjectRow {
   goal: WeekGoal
 }
 
+/** Lot 30 : objectif d'une catégorie cette semaine. */
+export interface WeekCategoryGoal {
+  category: Category
+  real: DurationSec | null
+  planned: DurationSec | null
+  goal: WeekGoal
+}
+
 export interface WeekOverview {
   week: {
     budget: DurationSec | null
@@ -186,6 +200,8 @@ export interface WeekOverview {
     categories: CategoryShare[]
     /** Lot 28 : objectif de toute la musique cette semaine. */
     goal: WeekGoal
+    /** Lot 30 : catégories actives qui ont un objectif cette semaine, dans leur ordre. */
+    categoryGoals: WeekCategoryGoal[]
   }
   days: WeekDayRow[]
   projects: WeekProjectRow[]
@@ -252,18 +268,39 @@ export async function getWeekOverview(weekStart: WeekStart, now: Timestamp): Pro
   }
   const plannedTotal = sumNullable(projects.map((p) => p.planned))
   const weekReal = sumNullable(dayRows.map((d) => d.real))
+  const categoryShares = await realByCategory(await listRealEntries(days, now))
+
+  // Lot 30 : objectifs par catégorie ; le prévu d'une catégorie = celui des tâches de ses sections.
+  const categoryGoals: WeekCategoryGoal[] = []
+  const categories = (await listCategories()).filter(isCategoryActive)
+  const withGoal = categories.filter((c) => {
+    const g = effectiveGoal(goals, c.id, weekStart)
+    return g.goal !== null || g.override !== null
+  })
+  if (withGoal.length > 0) {
+    const categoryOf = await taskCategories(plans.map((p) => p.taskId))
+    for (const category of withGoal) {
+      const real = categoryShares.find((c) => c.categoryId === category.id)?.realSec ?? null
+      const planned = sumNullable(
+        plans.filter((p) => categoryOf.get(p.taskId) === category.id).map((p) => p.durationSec),
+      )
+      const goal = weekGoal(effectiveGoal(goals, category.id, weekStart), real, planned, finished)
+      categoryGoals.push({ category, real, planned, goal })
+    }
+  }
 
   return {
     week: {
       budget: budget.total,
       real: weekReal,
-      categories: await realByCategory(await listRealEntries(days, now)),
+      categories: categoryShares,
       goal: weekGoal(
         effectiveGoal(goals, GENERAL_GOAL, weekStart),
         weekReal,
         plannedTotal,
         finished,
       ),
+      categoryGoals,
     },
     days: dayRows,
     projects,

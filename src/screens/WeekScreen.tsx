@@ -25,7 +25,8 @@ function ProgressPanel({
   onEditGoal,
 }: {
   week: WeekOverview['week']
-  onEditGoal: () => void
+  /** Clé de l'objectif touché : toute la musique ou une catégorie (lot 30). */
+  onEditGoal: (key: string) => void
 }) {
   const rest = formatRemaining(week.real, week.budget)
   return (
@@ -48,9 +49,21 @@ function ProgressPanel({
         goal={week.goal}
         real={week.real}
         name={labels.goals.general}
-        onEdit={onEditGoal}
+        onEdit={() => onEditGoal(GENERAL_GOAL)}
         className="mt-2.5 border-t border-line pt-2.5"
       />
+      {/* Lot 30 : une ligne par catégorie qui a un objectif cette semaine. */}
+      {week.categoryGoals.map(({ category, real, goal }) => (
+        <GoalRow
+          key={category.id}
+          goal={goal}
+          real={real}
+          name={category.name}
+          title={labels.goals.categoryRow(category.name)}
+          onEdit={() => onEditGoal(category.id)}
+          className="border-t border-line py-1"
+        />
+      ))}
     </div>
   )
 }
@@ -119,6 +132,8 @@ export function WeekScreen() {
       ? editing === GENERAL_GOAL
         ? { name: labels.goals.general, goal: overview.week.goal }
         : (() => {
+            const cat = overview.week.categoryGoals.find((c) => c.category.id === editing)
+            if (cat) return { name: cat.category.name, goal: cat.goal }
             const row = overview.projects.find((p) => p.project.id === editing)
             return row && { name: row.project.name, goal: row.goal }
           })()
@@ -132,7 +147,7 @@ export function WeekScreen() {
       />
       {overview && (
         <>
-          <ProgressPanel week={overview.week} onEditGoal={() => setEditing(GENERAL_GOAL)} />
+          <ProgressPanel week={overview.week} onEditGoal={setEditing} />
           <DailyBudgets overview={overview} ws={ws} />
           <PlannedByProject overview={overview} onEditGoal={setEditing} />
         </>
