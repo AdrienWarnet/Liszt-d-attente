@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { listCategories } from '../data/categories'
 import { db } from '../data/db'
 import { createProject, createSection, createTask, listSectionsWithTasks } from '../data/projects'
 import { addManualEntry } from '../data/sessions'
@@ -17,61 +18,58 @@ const structure = async (projectId: string) =>
     s.archivedTasks.map((t) => t.label),
   ])
 
-describe('Créer un projet avec ses sections et tâches (lot 5)', () => {
-  it('« + Nouveau projet » ouvre l’éditeur ; plusieurs sections et tâches ; rien en base avant Enregistrer', async () => {
+const sheet = () => screen.getByRole('dialog')
+const region = (name: string) => screen.getByRole('region', { name })
+const openTask = (label: string) =>
+  userEvent.click(screen.getByRole('button', { name: labels.editor.editTask(label) }))
+const openSection = (name: string) =>
+  userEvent.click(screen.getByRole('button', { name: labels.editor.editSection(name) }))
+const inSheet = (name: string) => within(sheet()).getByRole('button', { name: new RegExp(name) })
+
+describe('Créer un projet avec ses sections et tâches (lots 5 et 26)', () => {
+  it('« + Nouveau projet » ; section dans une feuille ; Entrée enchaîne les tâches ; rien en base avant Enregistrer', async () => {
     const router = renderApp('/projets')
     await userEvent.click(await screen.findByRole('link', { name: labels.projects.newProject }))
     expect(router.state.location.pathname).toBe('/projets/nouveau')
     expect(save()).toBeDisabled()
 
     await userEvent.type(screen.getByLabelText(labels.projects.name), 'Ballade n°1')
-    const section1 = screen.getByRole('region', { name: labels.editor.sectionLabel(1) })
-    await userEvent.type(
-      within(section1).getByLabelText(labels.editor.sectionName),
-      'Passages à tempo{Enter}',
-    )
-    // Entrée dans une tâche ajoute la ligne suivante : on enchaîne au clavier.
-    await userEvent.keyboard('m. 23-30{Enter}m. 45-52{Enter}Coda')
     await userEvent.click(screen.getByRole('button', { name: labels.editor.addSection }))
-    const section2 = screen.getByRole('region', { name: labels.editor.sectionLabel(2) })
-    await userEvent.keyboard('Page 1{Enter}Lignes 3 et 4')
-    expect(within(section2).getByLabelText(labels.editor.taskLabel('Page 1', 1))).toHaveValue(
-      'Lignes 3 et 4',
-    )
+    expect(within(sheet()).getByRole('heading')).toHaveTextContent(labels.editor.newSectionTitle)
+    expect(
+      within(sheet()).getByRole('button', { name: labels.editor.addSectionConfirm }),
+    ).toBeDisabled()
+    await userEvent.keyboard('Passages à tempo{Enter}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    // Le curseur est dans « Ajouter une tâche » de la nouvelle section : on enchaîne au clavier.
+    const add1 = screen.getByLabelText(labels.editor.addTaskLabel('Passages à tempo'))
+    expect(add1).toHaveFocus()
+    await userEvent.keyboard('m. 23-30{Enter}m. 45-52{Enter}Coda{Enter}')
+    expect(add1).toHaveFocus()
+    expect(add1).toHaveValue('')
+    expect(
+      within(region('Passages à tempo')).getAllByRole('button', { name: /Modifier la tâche/ }),
+    ).toHaveLength(3)
+
+    await userEvent.click(screen.getByRole('button', { name: labels.editor.addSection }))
+    await userEvent.keyboard('Page 1{Enter}')
+    // Texte laissé dans le champ : ajouté quand on en sort (ici, en touchant Enregistrer).
+    await userEvent.keyboard('Lignes 3 et 4')
     expect(await db.projects.count()).toBe(0)
 
     await userEvent.click(save())
-    expect(await screen.findByRole('status')).toHaveTextContent(labels.editor.saved)
+    expect(await screen.findByText(labels.editor.saved)).toBeInTheDocument()
     const [project] = await db.projects.toArray()
     await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/projets/${project.id}`))
     expect(await structure(project.id)).toEqual([
       ['Passages à tempo', ['m. 23-30', 'm. 45-52', 'Coda'], []],
       ['Page 1', ['Lignes 3 et 4'], []],
     ])
-    expect(await screen.findByRole('region', { name: 'Passages à tempo' })).toHaveTextContent(
-      'Coda',
-    )
   })
 
-  it('lot 22 : après l’ajout d’une tâche, corriger la précédente ne renvoie pas le curseur sur la nouvelle', async () => {
-    renderApp('/projets/nouveau')
-    const first = await screen.findByLabelText(labels.editor.taskLabel('', 1))
-    await userEvent.type(first, 'm. 1-8{Enter}')
-    const second = screen.getByLabelText(labels.editor.taskLabel('', 2))
-    expect(second).toHaveFocus()
-
-    await userEvent.type(first, ' lent')
-    expect(first).toHaveValue('m. 1-8 lent')
-    expect(first).toHaveFocus()
-    expect(second).toHaveValue('')
-  })
-
-  it('section sans nom avec des tâches : message, rien n’est créé ; fin avant début : erreur sous le champ', async () => {
+  it('fin avant début : erreur sous le champ, rien n’est créé', async () => {
     renderApp('/projets/nouveau')
     await userEvent.type(await screen.findByLabelText(labels.projects.name), 'X')
-    await userEvent.type(screen.getByLabelText(labels.editor.taskLabel('', 1)), 'une tâche')
-    await userEvent.click(save())
-    expect(await screen.findByRole('status')).toHaveTextContent(labels.editor.sectionNameRequired)
     await userEvent.type(screen.getByLabelText(labels.projects.startDate), '2026-11-10')
     await userEvent.type(screen.getByLabelText(labels.projects.endDate), '2026-11-09')
     await userEvent.click(save())
@@ -91,7 +89,7 @@ describe('Créer un projet avec ses sections et tâches (lot 5)', () => {
   })
 })
 
-describe('Modifier un projet (lot 5)', () => {
+describe('Modifier un projet (lots 5 et 26)', () => {
   async function existing() {
     const p = await createProject({ name: 'Ballade' })
     const s1 = await createSection(p.id, 'Passages')
@@ -102,66 +100,78 @@ describe('Modifier un projet (lot 5)', () => {
     return { p, a }
   }
 
-  it('renomme, ajoute, archive ; retirer puis rétablir ; Enregistrer applique tout d’un coup', async () => {
+  it('renomme, déplace, ajoute, archive ; retirer puis rétablir ; Enregistrer applique tout d’un coup', async () => {
     const { p } = await existing()
     const router = renderApp(`/projets/${p.id}`)
     await userEvent.click(await screen.findByRole('link', { name: labels.projects.edit }))
     expect(router.state.location.pathname).toBe(`/projets/${p.id}/modifier`)
-    const first = await screen.findByRole('region', { name: labels.editor.sectionLabel(1) })
-    const label1 = within(first).getByLabelText(labels.editor.taskLabel('Passages', 1))
-    expect(label1).toHaveValue('m. 23-30')
-    await userEvent.clear(label1)
-    await userEvent.type(label1, 'm. 23-30 main gauche')
-    await userEvent.click(
-      within(first).getByRole('button', { name: labels.editor.archiveTaskLabel('m. 45-52') }),
-    )
-    expect(within(first).getByText(`(${labels.editor.taskArchived})`)).toBeInTheDocument()
-    await userEvent.click(within(first).getByRole('button', { name: labels.editor.addTask }))
-    await userEvent.keyboard('Coda')
 
-    const second = screen.getByRole('region', { name: labels.editor.sectionLabel(2) })
-    await userEvent.click(
-      within(second).getByRole('button', { name: labels.editor.removeTask('Lignes') }),
+    // Toucher une tâche ouvre sa feuille : libellé et section.
+    await openTask(await screen.findByText('m. 23-30').then((e) => e.textContent!))
+    const label = within(sheet()).getByLabelText(labels.editor.taskLabel)
+    expect(label).toHaveValue('m. 23-30')
+    await userEvent.clear(label)
+    await userEvent.type(label, 'm. 23-30 main gauche')
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Page 1' }))
+    await userEvent.click(within(sheet()).getByRole('button', { name: labels.editor.ok }))
+    expect(within(region('Page 1')).getByText('m. 23-30 main gauche')).toBeInTheDocument()
+
+    await openTask('m. 45-52')
+    await userEvent.click(inSheet(labels.editor.archiveTask))
+    expect(within(region('Passages')).getByText(/sera archivée/)).toBeInTheDocument()
+    await userEvent.type(
+      within(region('Passages')).getByLabelText(labels.editor.addTaskLabel('Passages')),
+      'Coda{Enter}',
     )
-    expect(within(second).getByText(`(${labels.editor.taskRemoved})`)).toBeInTheDocument()
+
+    await openTask('Lignes')
+    await userEvent.click(inSheet(labels.editor.removeTask))
+    expect(within(region('Page 1')).getByText(/sera retirée/)).toBeInTheDocument()
     await userEvent.click(
-      within(second).getByRole('button', { name: labels.editor.restoreLabel('Lignes') }),
+      within(region('Page 1')).getByRole('button', { name: labels.editor.restoreLabel('Lignes') }),
     )
-    await userEvent.click(
-      within(second).getByRole('button', { name: labels.editor.removeSectionLabel('Page 1') }),
-    )
-    expect(screen.getByText(labels.editor.sectionRemoved('Page 1'))).toBeInTheDocument()
 
     expect(await structure(p.id)).toEqual([
       ['Passages', ['m. 23-30', 'm. 45-52'], []],
       ['Page 1', ['Lignes'], []],
     ])
     await userEvent.click(save())
-    expect(await screen.findByRole('status')).toHaveTextContent(labels.editor.saved)
+    expect(await screen.findByText(labels.editor.saved)).toBeInTheDocument()
     await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/projets/${p.id}`))
     expect(await structure(p.id)).toEqual([
-      ['Passages', ['m. 23-30 main gauche', 'Coda'], ['m. 45-52']],
+      ['Passages', ['Coda'], ['m. 45-52']],
+      ['Page 1', ['Lignes', 'm. 23-30 main gauche'], []],
     ])
   })
 
-  it('retirer une tâche qui a du temps : message, rien n’est enregistré', async () => {
+  it('tâche avec du temps : durée affichée, « Retirer » impossible (archiver à la place) ; idem pour sa section', async () => {
     const { p, a } = await existing()
     await addManualEntry(a.id, '2026-11-09', 600)
     renderApp(`/projets/${p.id}/modifier`)
-    const first = await screen.findByRole('region', { name: labels.editor.sectionLabel(1) })
-    await userEvent.click(
-      within(first).getByRole('button', { name: labels.editor.removeTask('m. 23-30') }),
-    )
+    expect(
+      await screen.findByRole('button', { name: labels.editor.editTask('m. 23-30') }),
+    ).toHaveTextContent('0:10')
+    await openTask('m. 23-30')
+    expect(inSheet(labels.editor.removeTask)).toBeDisabled()
+    expect(sheet()).toHaveTextContent(labels.editor.removeTaskBlocked)
+    await userEvent.click(within(sheet()).getByRole('button', { name: labels.common.cancel }))
+    await openSection('Passages')
+    expect(inSheet(labels.editor.removeSection)).toBeDisabled()
+    expect(sheet()).toHaveTextContent(labels.editor.removeSectionBlocked)
+    await userEvent.click(within(sheet()).getByRole('button', { name: labels.common.cancel }))
+    // Sans temps : on peut retirer une section, elle l'est à l'enregistrement.
+    await openSection('Page 1')
+    await userEvent.click(inSheet(labels.editor.removeSection))
+    expect(screen.getByText(labels.editor.sectionRemoved('Page 1'))).toBeInTheDocument()
     await userEvent.click(save())
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      labels.editor.hasTime('« m. 23-30 »'),
+    await vi.waitFor(async () =>
+      expect(await structure(p.id)).toEqual([['Passages', ['m. 23-30', 'm. 45-52'], []]]),
     )
-    expect((await structure(p.id))[0][1]).toEqual(['m. 23-30', 'm. 45-52'])
   })
 })
 
 describe('Archiver une section dans l’éditeur (lot 14)', () => {
-  it('« Archiver » puis Enregistrer : la section est archivée avec ses tâches, « Rétablir » annule', async () => {
+  it('« Archiver la section » puis Enregistrer : la section est archivée avec ses tâches, « Rétablir » annule', async () => {
     const p = await createProject({ name: 'Ballade' })
     const s1 = await createSection(p.id, 'Page 1')
     await createTask(s1.id, 'Lignes 3 et 4')
@@ -169,15 +179,15 @@ describe('Archiver une section dans l’éditeur (lot 14)', () => {
     await createTask(coda.id, 'Arpèges')
     renderApp(`/projets/${p.id}/modifier`)
     await userEvent.click(
-      await screen.findByRole('button', { name: labels.editor.archiveSectionLabel('Page 1') }),
+      await screen.findByRole('button', { name: labels.editor.editSection('Page 1') }),
     )
+    await userEvent.click(inSheet(labels.editor.archiveSection))
     expect(screen.getByText(labels.editor.sectionArchived('Page 1'))).toBeInTheDocument()
     await userEvent.click(
       screen.getByRole('button', { name: labels.editor.restoreLabel('Page 1') }),
     )
-    await userEvent.click(
-      screen.getByRole('button', { name: labels.editor.archiveSectionLabel('Coda') }),
-    )
+    await openSection('Coda')
+    await userEvent.click(inSheet(labels.editor.archiveSection))
     await userEvent.click(save())
     await vi.waitFor(async () =>
       expect((await db.sections.get(coda.id))?.archivedAt).toBeTypeOf('number'),
@@ -187,48 +197,73 @@ describe('Archiver une section dans l’éditeur (lot 14)', () => {
   })
 })
 
-describe('Piano ou table dans l’éditeur (lot 16)', () => {
-  it('« Table » sur une section puis Enregistrer : la section passe sur table', async () => {
+describe('Catégorie et couleur dans l’éditeur (lot 26)', () => {
+  it('« Table » dans la feuille de la section puis Enregistrer : la section passe dans Table', async () => {
     const p = await createProject({ name: 'Ballade' })
     const s = await createSection(p.id, 'Analyse')
     await createTask(s.id, 'Harmonies')
+    const [piano, table] = await listCategories()
     renderApp(`/projets/${p.id}/modifier`)
-    const group = await screen.findByRole('group', { name: labels.kind.chooseLabel('Analyse') })
-    expect(within(group).getByRole('button', { name: labels.kind.piano })).toHaveAttribute(
+    await userEvent.click(
+      await screen.findByRole('button', { name: labels.editor.editSection('Analyse') }),
+    )
+    const group = within(sheet()).getByRole('group', { name: labels.editor.category })
+    expect(await within(group).findByRole('button', { name: 'Piano' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    await userEvent.click(within(group).getByRole('button', { name: labels.kind.table }))
+    expect((await db.sections.get(s.id))?.categoryId).toBe(piano.id)
+    await userEvent.click(within(group).getByRole('button', { name: 'Table' }))
+    await userEvent.click(within(sheet()).getByRole('button', { name: labels.editor.ok }))
+    // La catégorie autre que Piano s'affiche à côté du nom.
+    expect(
+      screen.getByRole('button', { name: labels.editor.editSection('Analyse') }),
+    ).toHaveTextContent('Table')
     await userEvent.click(save())
-    await vi.waitFor(async () => expect((await db.sections.get(s.id))?.kind).toBe('table'))
+    await vi.waitFor(async () => expect((await db.sections.get(s.id))?.categoryId).toBe(table.id))
+  })
+
+  it('couleur proposée = la moins utilisée ; « Changer » ouvre les 12 couleurs, le choix est enregistré', async () => {
+    await createProject({ name: 'Ballade' }) // c0
+    const p = await createProject({ name: 'Déchiffrage' }) // c1
+    expect(p.color).toBe('c1')
+    renderApp(`/projets/${p.id}/modifier`)
+    const field = await screen.findByRole('button', { name: /Couleur\s*orange/ })
+    await userEvent.click(field)
+    const group = within(screen.getByRole('dialog')).getByRole('radiogroup')
+    expect(within(group).getAllByRole('radio')).toHaveLength(12)
+    expect(within(group).getByRole('radio', { name: 'orange' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    // Le bleu est déjà pris par Ballade : c'est signalé.
+    expect(
+      within(group).getByRole('radio', { name: labels.colors.option(labels.colors.names.c0, 1) }),
+    ).toBeInTheDocument()
+    await userEvent.click(within(group).getByRole('radio', { name: 'olive' }))
+    await userEvent.click(screen.getByRole('button', { name: labels.colors.choose }))
+    expect(await screen.findByRole('button', { name: /Couleur\s*olive/ })).toBeInTheDocument()
+    await userEvent.click(save())
+    await vi.waitFor(async () => expect((await db.projects.get(p.id))?.color).toBe('c7'))
   })
 })
 
-describe('Réorganiser (lots 18 et 23)', () => {
-  it('poignée ⠿ sur chaque section et tâche, zone de dépôt pour une section vide, Terminé revient à la saisie', async () => {
+describe('Déplacer (lots 18, 23 et 26)', () => {
+  it('poignée ⠿ toujours visible sur chaque section et tâche, sans mode à part', async () => {
     const p = await createProject({ name: 'Ballade' })
     const page1 = await createSection(p.id, 'Page 1')
     await createSection(p.id, 'Coda')
     await createTask(page1.id, 'A')
     await createTask(page1.id, 'B')
     renderApp(`/projets/${p.id}/modifier`)
-    await userEvent.click(await screen.findByRole('button', { name: labels.editor.reorder }))
-    expect(screen.getByText(labels.editor.reorderHint)).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: labels.editor.dragSection('Page 1') }),
+      await screen.findByRole('button', { name: labels.editor.dragSection('Page 1') }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: labels.editor.dragSection('Coda') }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: labels.editor.dragTask('A') })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: labels.editor.dragTask('B') })).toBeInTheDocument()
-    // Coda n'a pas de tâche : on peut y poser une tâche.
-    const coda = screen.getByRole('region', { name: labels.editor.sectionLabel(2) })
-    expect(within(coda).getByText(labels.editor.dropHere)).toBeInTheDocument()
-    // Aucun champ de saisie en mode Réorganiser.
-    expect(screen.queryByLabelText(labels.editor.taskLabel('Page 1', 1))).toBeNull()
-
-    await userEvent.click(screen.getByRole('button', { name: labels.editor.reorderDone }))
-    expect(screen.getByLabelText(labels.editor.taskLabel('Page 1', 1))).toHaveValue('A')
+    expect(screen.getByText(labels.editor.sectionsHint)).toBeInTheDocument()
   })
 })

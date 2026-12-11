@@ -79,14 +79,14 @@ describe('projets', () => {
 })
 
 describe('couleurs de projet', () => {
-  it('c0 à c5 par ordre de création, puis c0 ; supprimer ne change rien', async () => {
+  it('lot 26 : couleur enregistrée à la création, sans doublon ; supprimer ne change rien', async () => {
     const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G']
     const ids: string[] = []
     for (const name of names) ids.push((await createProject({ name })).id)
     const colors = () => listProjects().then((l) => l.map((x) => x.color))
-    expect(await colors()).toEqual(['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c0'])
+    expect(await colors()).toEqual(['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6'])
     await deleteProject(ids[0])
-    expect(await colors()).toEqual(['c1', 'c2', 'c3', 'c4', 'c5', 'c0'])
+    expect(await colors()).toEqual(['c1', 'c2', 'c3', 'c4', 'c5', 'c6'])
   })
 })
 

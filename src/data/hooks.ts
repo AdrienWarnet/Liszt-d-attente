@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getLastExportAt } from './backup'
+import { listCategories, listCategoryRows } from './categories'
 import { listFeedbacks } from './feedback'
 import { db } from './db'
 import {
@@ -37,6 +38,19 @@ export function useProject(id: string | undefined) {
     if (!project) return null
     return { project, color: projectColorMap(all).get(id)! }
   }, [id])
+}
+
+// Lot 26 : catégories et projets (pour les couleurs déjà prises).
+export function useCategories() {
+  return useLiveQuery(listCategories)
+}
+
+export function useCategoryRows() {
+  return useLiveQuery(listCategoryRows)
+}
+
+export function useAllProjects() {
+  return useLiveQuery(() => db.projects.toArray())
 }
 
 export function useSectionsWithTasks(projectId: string | undefined) {

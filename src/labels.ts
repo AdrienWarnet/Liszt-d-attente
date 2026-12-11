@@ -72,8 +72,8 @@ export const labels = {
     editTitle: 'Modifier le projet',
     name: 'Nom',
     namePlaceholder: 'Un morceau, le déchiffrage…',
-    startDate: 'Date de début (facultative)',
-    endDate: 'Date de fin (facultative)',
+    startDate: 'Début (facultatif)',
+    endDate: 'Fin (facultatif)',
     empty: 'Aucun projet. Crée ton premier projet (un morceau, le déchiffrage…).',
     since: (date: string) => `depuis le ${date}`,
     sinceTitle: (date: string) => `Depuis le ${date}`,
@@ -135,39 +135,47 @@ export const labels = {
     newTitle: 'Nouveau projet',
     editTitle: 'Modifier le projet',
     sections: 'Sections et tâches',
-    sectionName: 'Nom de la section',
-    sectionPlaceholder: 'Ex. Passages à tempo',
-    sectionLabel: (n: number) => `Section ${n}`,
-    taskPlaceholder: 'Une tâche, ex. m. 23-30 main gauche',
-    taskLabel: (section: string, n: number) => `Tâche ${n} de ${section || 'la section'}`,
-    addTask: '+ Ajouter une tâche',
+    // Lot 26 : une section ou une tâche se modifie dans une feuille ; ⠿ toujours là pour déplacer.
+    sectionsHint: 'Touche pour modifier · ⠿ pour déplacer',
+    sectionLabel: (name: string) => name || 'Section sans nom',
+    editSection: (name: string) => `Modifier la section ${name}`,
+    editTask: (label: string) => `Modifier la tâche ${label}`,
+    addTask: 'Ajouter une tâche',
+    addTaskLabel: (section: string) => `Ajouter une tâche dans ${section}`,
     addSection: '+ Ajouter une section',
-    removeSection: 'Retirer',
-    removeSectionLabel: (name: string) => `Retirer la section ${name}`,
-    sectionRemoved: (name: string) => `« ${name} » sera retirée à l’enregistrement`,
-    removeTask: (label: string) => `Retirer la tâche ${label}`,
+    sectionTitle: 'Section',
+    newSectionTitle: 'Nouvelle section',
+    sectionName: 'Nom',
+    sectionPlaceholder: 'Ex. Passages à tempo',
+    category: 'Catégorie',
+    addSectionConfirm: 'Ajouter',
+    ok: 'OK',
+    archiveSection: 'Archiver la section',
+    archiveSectionHint: 'Elle et ses tâches sortent des listes ; le temps reste compté.',
+    removeSection: 'Retirer la section',
+    removeSectionHint: 'Supprimée avec ses tâches à l’enregistrement.',
+    removeSectionBlocked: 'Du temps est enregistré dans cette section : archive-la plutôt.',
+    sectionRemoved: (name: string) => `${name} sera retirée`,
+    sectionArchived: (name: string) => `${name} sera archivée`,
+    taskTitle: 'Tâche',
+    taskLabel: 'Libellé',
+    taskSection: 'Section',
+    archiveTask: 'Archiver la tâche',
+    archiveTaskHint: 'Elle sort des listes ; son temps reste compté.',
+    removeTask: 'Retirer la tâche',
+    removeTaskHint: 'Supprimée à l’enregistrement.',
+    removeTaskBlocked: 'Du temps est enregistré dessus : archive-la plutôt.',
     taskRemoved: 'sera retirée',
-    archiveTask: 'Archiver',
-    archiveTaskLabel: (label: string) => `Archiver la tâche ${label}`,
     taskArchived: 'sera archivée',
-    // Lot 18 : réorganiser sections et tâches ; lot 23 : par glisser-déposer (poignée ⠿).
-    reorder: 'Réorganiser',
-    reorderDone: 'Terminé',
-    reorderHint:
-      'Fais glisser ⠿ pour changer l’ordre des sections et des tâches, ou passer une tâche dans une autre section. Enregistre pour garder.',
+    // Lot 18, revu aux lots 23 et 26 : glisser-déposer avec la poignée ⠿.
     dragSection: (name: string) => `Déplacer la section ${name}`,
     dragTask: (task: string) => `Déplacer ${task}`,
-    dropHere: 'Glisse une tâche ici',
     dragInstructions:
       'Pour déplacer : Espace pour saisir, flèches pour bouger, Espace pour poser, Échap pour annuler.',
     dragStart: (name: string) => `${name} : déplacement commencé`,
     dragOver: (name: string, target: string) => `${name} au niveau de ${target}`,
     dragEnd: (name: string) => `${name} : posé`,
     dragCancel: (name: string) => `${name} : déplacement annulé`,
-    unnamedSection: 'Section sans nom',
-    archiveSection: 'Archiver',
-    archiveSectionLabel: (name: string) => `Archiver la section ${name}`,
-    sectionArchived: (name: string) => `« ${name} » sera archivée à l’enregistrement`,
     restore: 'Rétablir',
     restoreLabel: (label: string) => `Rétablir ${label}`,
     hint: 'Rien n’est enregistré tant que tu n’as pas touché « Enregistrer ».',
@@ -304,13 +312,65 @@ export const labels = {
   },
 
   // Lot 16 : travail au piano ou sur table (analyse de partition…), par section.
-  kind: {
-    piano: 'Piano',
-    table: 'Table',
-    chooseLabel: (section: string) => `Type de travail de ${section || 'la section'}`,
-    split: (piano: string, table: string) => `piano ${piano} · table ${table}`,
-    tableShare: (table: string) => `dont table ${table}`,
-    tableTag: 'sur table',
+  // Lot 26 : catégories de travail des sections (remplacent piano / table du lot 16).
+  categories: {
+    /** Catégories créées à la mise à jour : Piano (par défaut) puis Table. */
+    defaults: ['Piano', 'Table'],
+    moreRow: 'Catégories',
+    title: 'Catégories',
+    intro: 'Chaque section a une catégorie. La première sert pour une nouvelle section.',
+    sectionCount: (n: number) =>
+      n === 0 ? 'aucune section' : `${n} ${plural(n, 'section', 'sections')}`,
+    add: '+ Ajouter une catégorie',
+    addTitle: 'Nouvelle catégorie',
+    editTitle: 'Catégorie',
+    name: 'Nom',
+    namePlaceholder: 'Ex. Violon',
+    archive: 'Archiver cette catégorie',
+    archiveHint: 'Archiver ne change rien au temps passé ; les sections gardent leur catégorie.',
+    lastCategory: 'Garde au moins une catégorie active.',
+    archivedTitle: 'Catégories archivées',
+    reactivate: 'Réactiver',
+    reactivateLabel: (name: string) => `Réactiver ${name}`,
+    added: 'Catégorie ajoutée',
+    saved: 'Catégorie enregistrée',
+    archived: 'Catégorie archivée',
+    reactivated: 'Catégorie réactivée',
+    chooseLabel: (section: string) => `Catégorie de ${section || 'la section'}`,
+    /** « Piano 2:50 · Écrit 0:15 ». */
+    split: (parts: { name: string; duration: string }[]) =>
+      parts.map((p) => `${p.name} ${p.duration}`).join(' · '),
+    /** Bilan d'un projet : « dont Écrit 0:15, Violon 0:30 ». */
+    share: (parts: { name: string; duration: string }[]) =>
+      `dont ${parts.map((p) => `${p.name} ${p.duration}`).join(', ')}`,
+  },
+
+  // Lot 26 : couleur d'un projet, choisie dans « Modifier le projet ».
+  colors: {
+    label: 'Couleur',
+    change: 'Changer',
+    sheetTitle: 'Couleur du projet',
+    choose: 'Choisir',
+    /** Sous une couleur déjà utilisée par un autre projet en cours. */
+    taken: 'déjà prise',
+    names: {
+      c0: 'bleu',
+      c1: 'orange',
+      c2: 'vert',
+      c3: 'violet',
+      c4: 'ocre',
+      c5: 'rose',
+      c6: 'bleu canard',
+      c7: 'olive',
+      c8: 'brun',
+      c9: 'marine',
+      c10: 'lavande',
+      c11: 'bleu ciel',
+    },
+    option: (name: string, used: number) =>
+      used === 0
+        ? name
+        : `${name}, déjà prise par ${used} ${plural(used, 'autre projet', 'autres projets')}`,
   },
 
   // Lot 15 : « Mot du jour », un message à chaque ouverture de l'accueil.
@@ -571,6 +631,7 @@ export const labels = {
   },
   errors: {
     nameRequired: 'Donne un nom au projet.',
+    categoryNameRequired: 'Donne un nom à la catégorie.',
     endBeforeStart: 'La date de fin doit être après la date de début.',
   },
 } as const

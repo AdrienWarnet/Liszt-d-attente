@@ -76,7 +76,7 @@ describe('export / import (7.1)', () => {
     await fill()
     const before = await snapshot()
     const file = JSON.parse(JSON.stringify(await exportData({ now: 1_800_000_000_000 })))
-    expect(file).toMatchObject({ app: 'piano', schemaVersion: 2, exportedAt: 1_800_000_000_000 })
+    expect(file).toMatchObject({ app: 'piano', schemaVersion: 3, exportedAt: 1_800_000_000_000 })
     expect(file.tables.feedbacks).toHaveLength(1)
     expect(file.tables.meta.some((r: { key: string }) => r.key === 'lastExportAt')).toBe(false)
     expect(file.tables.projects[0].endDate).toBeNull()
@@ -110,13 +110,13 @@ describe('export / import (7.1)', () => {
     const file = (await exportData()) as BackupFile
     expect(validateImport({ ...file, app: 'autre' })).toEqual({ ok: false, error: 'notBackup' })
     expect(validateImport('pas du json')).toEqual({ ok: false, error: 'notBackup' })
-    expect(validateImport({ ...file, schemaVersion: 3 })).toEqual({
+    expect(validateImport({ ...file, schemaVersion: 4 })).toEqual({
       ok: false,
       error: 'newerVersion',
     })
     const broken = { ...file, tables: { ...file.tables, tasks: [{ id: 'x' }] } }
     expect(validateImport(broken)).toEqual({ ok: false, error: 'invalid' })
-    await expect(importData({ ...file, schemaVersion: 3 })).rejects.toThrow()
+    await expect(importData({ ...file, schemaVersion: 4 })).rejects.toThrow()
     expect(await snapshot()).toEqual(before)
   })
 

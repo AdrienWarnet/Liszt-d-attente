@@ -1,12 +1,13 @@
 import { monotonicNow } from './clock'
 import { db } from './db'
 import { ValidationError } from './errors'
-import type { Day, DurationSec, Project, Section, SectionKind, Task, Timestamp } from './types'
+import { getDefaultCategoryId } from './categories'
+import { pickColor, projectColorMap, type ProjectColor } from './colors'
+import type { Day, Project, Section, Task, Timestamp } from './types'
 
-// ---------- Couleurs de projet ----------
+// ---------- Couleurs de projet (lot 26 : dans `colors.ts`) ----------
 
-export const PROJECT_COLORS = ['c0', 'c1', 'c2', 'c3', 'c4', 'c5'] as const
-export type ProjectColor = (typeof PROJECT_COLORS)[number]
+export { PROJECT_COLORS, colorUsage, pickColor, projectColorMap, type ProjectColor } from './colors'
 
 const byCreation = (a: { createdAt: number; id: string }, b: { createdAt: number; id: string }) =>
   a.createdAt - b.createdAt || a.id.localeCompare(b.id)
@@ -19,15 +20,6 @@ export const byTaskOrder = (
   a: { order?: number; createdAt: number; id: string },
   b: { order?: number; createdAt: number; id: string },
 ) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER) || byCreation(a, b)
-
-/**
- * Couleur de chaque projet selon son rang de création parmi TOUS les projets
- * (supprimés compris), modulo 6. Ne dépend jamais de l'ordre d'affichage.
- */
-export function projectColorMap(allProjects: readonly Project[]): Map<string, ProjectColor> {
-  const sorted = [...allProjects].sort(byCreation)
-  return new Map(sorted.map((p, i) => [p.id, PROJECT_COLORS[i % PROJECT_COLORS.length]]))
-}
 
 export async function getProjectColors(): Promise<Map<string, ProjectColor>> {
   return projectColorMap(await db.projects.toArray())
@@ -62,34 +54,6 @@ export async function reactivateSection(id: string): Promise<void> {
   await db.sections.update(id, { archivedAt: null })
 }
 
-// ---------- Piano ou table (lot 16) ----------
-
-/** Type d'une section ; absent (données d'avant le lot 16) = piano. */
-export const sectionKind = (s: { kind?: SectionKind }): SectionKind => s.kind ?? 'piano'
-
-/**
- * Temps « table » parmi des entrées de temps réel (tâches des sections de type table).
- * `null` s'il n'y en a pas.
- */
-export async function tableRealSec(
-  entries: readonly { taskId: string; durationSec: DurationSec }[],
-): Promise<DurationSec | null> {
-  if (entries.length === 0) return null
-  const tasks = (await db.tasks.bulkGet([...new Set(entries.map((e) => e.taskId))])).filter(
-    (t): t is Task => !!t,
-  )
-  const sections = new Map(
-    (await db.sections.bulkGet([...new Set(tasks.map((t) => t.sectionId))]))
-      .filter((s): s is Section => !!s)
-      .map((s) => [s.id, s]),
-  )
-  const onTable = new Set(
-    tasks.filter((t) => sectionKind(sections.get(t.sectionId) ?? {}) === 'table').map((t) => t.id),
-  )
-  const table = entries.filter((e) => onTable.has(e.taskId))
-  return table.length > 0 ? table.reduce((sum, e) => sum + e.durationSec, 0) : null
-}
-
 // ---------- Validation ----------
 
 function cleanName(name: string, code: 'nameRequired' | 'labelRequired'): string {
@@ -122,17 +86,24 @@ export interface ProjectInput {
 }
 
 export async function createProject(input: ProjectInput): Promise<Project> {
-  const project: Project = {
-    id: crypto.randomUUID(),
-    name: cleanName(input.name, 'nameRequired'),
-    startDate: cleanDate(input.startDate),
-    endDate: cleanDate(input.endDate),
-    deletedAt: null,
-    createdAt: monotonicNow(),
-  }
-  checkDates(project.startDate, project.endDate)
-  await db.projects.add(project)
-  return project
+  const name = cleanName(input.name, 'nameRequired')
+  const startDate = cleanDate(input.startDate)
+  const endDate = cleanDate(input.endDate)
+  checkDates(startDate, endDate)
+  return db.transaction('rw', db.projects, async () => {
+    const project: Project = {
+      id: crypto.randomUUID(),
+      name,
+      startDate,
+      endDate,
+      deletedAt: null,
+      // Lot 26 : la couleur la moins utilisée par les projets en cours.
+      color: pickColor(await db.projects.toArray()),
+      createdAt: monotonicNow(),
+    }
+    await db.projects.add(project)
+    return project
+  })
 }
 
 export async function updateProject(id: string, patch: Partial<ProjectInput>): Promise<Project> {
@@ -192,7 +163,7 @@ export async function listProjects(): Promise<ProjectSummary[]> {
 
 export async function createSection(projectId: string, name: string): Promise<Section> {
   const cleaned = cleanName(name, 'nameRequired')
-  return db.transaction('rw', db.projects, db.sections, async () => {
+  return db.transaction('rw', db.projects, db.sections, db.categories, async () => {
     await getLiveProject(projectId)
     const siblings = await db.sections.where('projectId').equals(projectId).toArray()
     const section: Section = {
@@ -201,6 +172,7 @@ export async function createSection(projectId: string, name: string): Promise<Se
       name: cleaned,
       progress: null,
       order: siblings.reduce((max, s) => Math.max(max, s.order), -1) + 1,
+      categoryId: await getDefaultCategoryId(),
       createdAt: monotonicNow(),
     }
     await db.sections.add(section)

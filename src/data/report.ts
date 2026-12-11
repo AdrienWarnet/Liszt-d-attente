@@ -11,12 +11,13 @@ import {
 import { db } from './db'
 import { sumNullable } from './durations'
 import {
-  byTaskOrder,
-  projectColorMap,
-  sectionKind,
-  tableRealSec,
-  type ProjectColor,
-} from './projects'
+  groupShares,
+  listCategories,
+  realByCategory,
+  sectionCategoryId,
+  type CategoryShare,
+} from './categories'
+import { byTaskOrder, projectColorMap, type ProjectColor } from './projects'
 import { getCurrentSession, listRealEntries, listRealEntriesForTasks } from './sessions'
 import type { Day, DurationSec, Project, Section, Task, Timestamp, WeekStart } from './types'
 import { getWeekBudget } from './week'
@@ -80,8 +81,8 @@ export interface ReportProject {
   plannedPct: number | null
   /** Réel − prévu. */
   gap: DurationSec | null
-  /** Lot 16 : part du réel faite sur table. */
-  realTable: DurationSec | null
+  /** Lot 26 : temps réel du projet par catégorie (seulement celles qui ont du temps). */
+  categories: CategoryShare[]
   sections: ReportSection[]
   taskCount: number
 }
@@ -92,8 +93,8 @@ export interface WeeklyReport {
   live: boolean
   week: {
     real: DurationSec | null
-    /** Lot 16 : part du réel faite sur table. */
-    realTable: DurationSec | null
+    /** Lot 26 : temps réel de la semaine par catégorie. */
+    categories: CategoryShare[]
     budget: DurationSec | null
     plannedProjects: DurationSec | null
     gap: DurationSec | null
@@ -109,6 +110,7 @@ export async function getWeeklyReport(weekStart: WeekStart, now: Timestamp): Pro
   const budget = await getWeekBudget(weekStart)
   const entries = await listRealEntries(days, now)
   const taskPlans = await db.taskDayPlans.where('day').anyOf(days).toArray()
+  const categories = await listCategories()
 
   // Réel par jour et par tâche.
   const realByDay = new Map<Day, DurationSec>()
@@ -184,8 +186,12 @@ export async function getWeeklyReport(weekStart: WeekStart, now: Timestamp): Pro
         sharePct: pct(real, weekReal),
         plannedPct: pct(real ?? 0, planned),
         gap: diff(real, planned),
-        realTable: sumNullable(
-          reportSections.filter((s) => sectionKind(s.section) === 'table').map((s) => s.real),
+        categories: groupShares(
+          reportSections.map((s) => ({
+            categoryId: sectionCategoryId(s.section, categories),
+            realSec: s.real,
+          })),
+          categories,
         ),
         sections: reportSections,
         taskCount: reportSections.reduce((n, s) => n + s.tasks.length, 0),
@@ -199,7 +205,7 @@ export async function getWeeklyReport(weekStart: WeekStart, now: Timestamp): Pro
     live: !!current && days.includes(current.day),
     week: {
       real: weekReal,
-      realTable: await tableRealSec(entries),
+      categories: await realByCategory(entries),
       budget: budget.total,
       plannedProjects: sumNullable(projects.map((p) => p.planned)),
       gap: diff(weekReal, budget.total),

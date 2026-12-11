@@ -1,15 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
-import { CloseIcon } from '../components/icons'
 import { Screen } from '../components/Screen'
 import { Sheet } from '../components/Sheet'
 import { useToast } from '../components/Toast'
 import { ui } from '../components/ui'
+import { defaultCategory, isCategoryActive } from '../data/categories'
+import { colorUsage, PROJECT_COLORS, pickColor, type ProjectColor } from '../data/colors'
+import { formatDuration } from '../data/durations'
 import { isValidationError, type ValidationCode } from '../data/errors'
+import { useAllProjects, useCategories } from '../data/hooks'
 import { loadProjectDraft, saveProjectDraft, type ProjectDraft } from '../data/projectEditor'
-import type { SectionKind } from '../data/types'
+import type { DurationSec } from '../data/types'
 import { labels } from '../labels'
-import { ReorderList } from './projects/ReorderList'
+import { ColorPicker } from './projects/ColorPicker'
+import { SectionSheet, TaskSheet } from './projects/EditorSheets'
+import { moveTask } from './projects/reorder'
+import { SortableSections } from './projects/SortableSections'
 
 // Brouillon de l'écran : rien n'est écrit en base avant « Enregistrer ».
 interface TaskRow {
@@ -18,6 +24,8 @@ interface TaskRow {
   label: string
   removed: boolean
   archive: boolean
+  /** Lot 26 : temps réel déjà enregistré (`null` = aucun : la tâche peut être retirée). */
+  realSec: DurationSec | null
 }
 interface SectionRow {
   key: string
@@ -26,45 +34,46 @@ interface SectionRow {
   removed: boolean
   /** Lot 14 : section existante à archiver à l'enregistrement. */
   archive?: boolean
-  /** Lot 16 : piano (par défaut) ou table. */
-  kind: SectionKind
+  /** Lot 26 : catégorie ; `null` = la catégorie par défaut (la première active). */
+  categoryId: string | null
+  /** Lot 26 : une tâche archivée de la section a du temps (la section ne peut pas être retirée). */
+  archivedTasksHaveTime: boolean
   tasks: TaskRow[]
 }
 interface Form {
   name: string
   startDate: string
   endDate: string
+  /** Lot 26 : `null` = couleur automatique (la moins utilisée par les projets en cours). */
+  color: ProjectColor | null
   sections: SectionRow[]
 }
+/** Feuille ouverte : une section (`null` = nouvelle) ou une tâche. */
+type Open = { section: string | null } | { section: string; task: string }
 
 let seq = 0
 const key = () => `k${++seq}`
-const newTask = (): TaskRow => ({ key: key(), label: '', removed: false, archive: false })
-const newSection = (): SectionRow => ({
-  key: key(),
-  name: '',
-  removed: false,
-  kind: 'piano',
-  tasks: [newTask()],
-})
 
 function fromDraft(d: ProjectDraft): Form {
   return {
     name: d.name,
     startDate: d.startDate ?? '',
     endDate: d.endDate ?? '',
+    color: d.color ?? null,
     sections: d.sections.map((s) => ({
       key: key(),
       id: s.id,
       name: s.name,
       removed: false,
-      kind: s.kind ?? 'piano',
+      categoryId: s.categoryId ?? null,
+      archivedTasksHaveTime: s.archivedTasksHaveTime ?? false,
       tasks: s.tasks.map((t) => ({
         key: key(),
         id: t.id,
         label: t.label,
         removed: false,
         archive: false,
+        realSec: t.realSec ?? null,
       })),
     })),
   }
@@ -76,13 +85,14 @@ function toDraft(form: Form, id?: string): ProjectDraft {
     name: form.name,
     startDate: form.startDate || null,
     endDate: form.endDate || null,
+    color: form.color ?? undefined,
     sections: form.sections
       .filter((s) => !s.removed)
       .map((s) => ({
         id: s.id,
         name: s.name,
         archive: s.archive,
-        kind: s.kind,
+        categoryId: s.categoryId ?? undefined,
         tasks: s.tasks
           .filter((t) => !t.removed)
           .map((t) => ({ id: t.id, label: t.label, archive: t.archive })),
@@ -90,11 +100,19 @@ function toDraft(form: Form, id?: string): ProjectDraft {
   }
 }
 
-const NEW_FORM: Form = { name: '', startDate: '', endDate: '', sections: [newSection()] }
+const NEW_FORM: Form = { name: '', startDate: '', endDate: '', color: null, sections: [] }
 
-const smallAction = 'min-h-11 shrink-0 rounded-lg px-2 text-xs font-semibold text-muted'
+const hasTime = (t: TaskRow) => t.realSec !== null
+const sectionHasTime = (s: SectionRow) => s.archivedTasksHaveTime || s.tasks.some(hasTime)
+const isPending = (x: { removed: boolean; archive?: boolean }) => x.removed || x.archive === true
 
-/** Écran d'édition du projet (lot 5) : création et « Modifier ». */
+const restoreButton = 'min-h-11 shrink-0 px-2 text-[13px] font-bold text-felt'
+
+/**
+ * Écran d'édition du projet (lot 5, revu au lot 26) : création et « Modifier ». Une section ou
+ * une tâche se modifie dans une feuille (toucher la ligne) ; ⠿ pour déplacer ; « Ajouter une
+ * tâche » en bas de chaque section, Entrée pour enchaîner.
+ */
 export function ProjectEditorScreen() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -105,9 +123,13 @@ export function ProjectEditorScreen() {
   const [initialJson, setInitialJson] = useState(() => (id ? '' : JSON.stringify(NEW_FORM)))
   const [error, setError] = useState<ValidationCode | null>(null)
   const [confirmLeave, setConfirmLeave] = useState(false)
+  const [open, setOpen] = useState<Open | null>(null)
+  // Texte en cours dans « Ajouter une tâche », par section.
+  const [adding, setAdding] = useState<Record<string, string>>({})
   const [focusKey, setFocusKey] = useState<string | null>(null)
-  const [reordering, setReordering] = useState(false)
-  const inputs = useRef(new Map<string, HTMLInputElement>())
+  const addInputs = useRef(new Map<string, HTMLInputElement>())
+  const categories = useCategories()
+  const allProjects = useAllProjects()
 
   useEffect(() => {
     if (!id) return
@@ -119,16 +141,21 @@ export function ProjectEditorScreen() {
     })
   }, [id, navigate])
 
-  // Lot 22 : le curseur va une seule fois sur le champ demandé (nouvelle tâche / section),
-  // puis on oublie la demande ; sinon chaque frappe ailleurs le ramenait sur ce champ.
+  // Après l'ajout d'une section, le curseur va une seule fois dans son « Ajouter une tâche ».
   useEffect(() => {
-    const input = focusKey ? inputs.current.get(focusKey) : undefined
+    const input = focusKey ? addInputs.current.get(focusKey) : undefined
     if (!input) return
     input.focus()
     setFocusKey(null)
   }, [focusKey, form])
 
   if (!form) return <Screen title={labels.editor.editTitle} back="/projets" />
+
+  // Lot 26 : couleur affichée (choisie, sinon proposée) et couleurs déjà prises.
+  const usage = allProjects ? colorUsage(allProjects, id) : undefined
+  const shownColor = form.color ?? (allProjects ? pickColor(allProjects, id) : PROJECT_COLORS[0])
+  const fallbackCategory = categories ? defaultCategory(categories)?.id : undefined
+  const categoryOf = (s: SectionRow) => s.categoryId ?? fallbackCategory
 
   const dirty = JSON.stringify(form) !== initialJson
   const leave = () => {
@@ -138,31 +165,22 @@ export function ProjectEditorScreen() {
   const askLeave = () => (dirty ? setConfirmLeave(true) : leave())
 
   const update = (fn: (f: Form) => Form) => setForm((f) => (f ? fn(f) : f))
+  const updateSections = (fn: (s: SectionRow[]) => SectionRow[]) =>
+    update((f) => ({ ...f, sections: fn(f.sections) }))
   const updateSection = (sKey: string, fn: (s: SectionRow) => SectionRow) =>
-    update((f) => ({ ...f, sections: f.sections.map((s) => (s.key === sKey ? fn(s) : s)) }))
+    updateSections((all) => all.map((s) => (s.key === sKey ? fn(s) : s)))
   const updateTask = (sKey: string, tKey: string, fn: (t: TaskRow) => TaskRow) =>
     updateSection(sKey, (s) => ({ ...s, tasks: s.tasks.map((t) => (t.key === tKey ? fn(t) : t)) }))
+  const dropTask = (sKey: string, tKey: string) =>
+    updateSection(sKey, (s) => ({ ...s, tasks: s.tasks.filter((t) => t.key !== tKey) }))
 
-  const addTaskAfter = (sKey: string, afterKey?: string) => {
-    const t = newTask()
-    updateSection(sKey, (s) => {
-      const i = afterKey ? s.tasks.findIndex((x) => x.key === afterKey) + 1 : s.tasks.length
-      return { ...s, tasks: [...s.tasks.slice(0, i), t, ...s.tasks.slice(i)] }
-    })
-    setFocusKey(t.key)
-  }
-  const addSection = () => {
-    const s = newSection()
-    update((f) => ({ ...f, sections: [...f.sections, s] }))
-    setFocusKey(s.key)
-  }
-  const removeTask = (sKey: string, t: TaskRow) => {
-    if (t.id) updateTask(sKey, t.key, (x) => ({ ...x, removed: true, archive: false }))
-    else updateSection(sKey, (s) => ({ ...s, tasks: s.tasks.filter((x) => x.key !== t.key) }))
-  }
-  const removeSection = (s: SectionRow) => {
-    if (s.id) updateSection(s.key, (x) => ({ ...x, removed: true }))
-    else update((f) => ({ ...f, sections: f.sections.filter((x) => x.key !== s.key) }))
+  /** Ajoute le texte saisi comme tâche en fin de section ; le champ reste prêt pour la suivante. */
+  const addTask = (sKey: string) => {
+    const label = (adding[sKey] ?? '').trim()
+    if (label === '') return
+    const task: TaskRow = { key: key(), label, removed: false, archive: false, realSec: null }
+    updateSection(sKey, (s) => ({ ...s, tasks: [...s.tasks, task] }))
+    setAdding((a) => ({ ...a, [sKey]: '' }))
   }
 
   const save = async () => {
@@ -188,10 +206,14 @@ export function ProjectEditorScreen() {
         {labels.errors[code as keyof typeof labels.errors]}
       </p>
     )
-  const register = (k: string) => (el: HTMLInputElement | null) => {
-    if (el) inputs.current.set(k, el)
-    else inputs.current.delete(k)
-  }
+
+  // Feuille ouverte.
+  const openSection = open ? form.sections.find((s) => s.key === open.section) : undefined
+  const openTask =
+    open && 'task' in open ? openSection?.tasks.find((t) => t.key === open.task) : undefined
+  const sheetCategories = (s?: SectionRow) =>
+    (categories ?? []).filter((c) => isCategoryActive(c) || c.id === s?.categoryId)
+  const close = () => setOpen(null)
 
   return (
     <Screen
@@ -238,198 +260,126 @@ export function ProjectEditorScreen() {
       </div>
       {fieldError('endBeforeStart')}
 
-      <div className="flex items-end justify-between gap-2">
-        <p className={ui.label}>{labels.editor.sections}</p>
-        <button
-          type="button"
-          aria-pressed={reordering}
-          className={`${ui.chip} mb-1 inline-flex items-center`}
-          onClick={() => setReordering((r) => !r)}
-        >
-          {reordering ? labels.editor.reorderDone : labels.editor.reorder}
-        </button>
+      <ColorPicker
+        value={shownColor}
+        usage={usage}
+        onChange={(color) => update((f) => ({ ...f, color }))}
+      />
+
+      <div className="mt-6 mb-1.5 flex items-baseline justify-between gap-2">
+        <p className="text-[13px] font-semibold text-muted">{labels.editor.sections}</p>
+        {form.sections.length > 0 && (
+          <p className="text-xs text-muted">{labels.editor.sectionsHint}</p>
+        )}
       </div>
-      {reordering ? (
-        <ReorderList
+      {/* Pas de sélection de texte quand on maintient une poignée. */}
+      <div className="select-none">
+        <SortableSections
           sections={form.sections}
-          onChange={(fn) => update((f) => ({ ...f, sections: fn(f.sections) }))}
-        />
-      ) : (
-        <>
-          {form.sections.map((s, si) =>
-            s.removed || s.archive ? (
-              <div
-                key={s.key}
-                className={`${ui.card} flex items-center justify-between gap-2 text-sm text-muted`}
+          onChange={updateSections}
+          sectionHead={(s) => {
+            const category = (categories ?? []).find((c) => c.id === categoryOf(s))
+            return (
+              <button
+                type="button"
+                aria-label={labels.editor.editSection(labels.editor.sectionLabel(s.name))}
+                className="flex min-h-[50px] min-w-0 flex-1 items-center gap-2 py-3 pl-3.5 text-left"
+                onClick={() => setOpen({ section: s.key })}
               >
-                <span className={s.removed ? 'line-through' : undefined}>
-                  {s.removed
-                    ? labels.editor.sectionRemoved(s.name)
-                    : labels.editor.sectionArchived(s.name)}
+                <span className="truncate text-[17px] font-bold">
+                  {labels.editor.sectionLabel(s.name)}
                 </span>
-                <button
-                  type="button"
-                  className={`${smallAction} text-felt`}
-                  aria-label={labels.editor.restoreLabel(s.name)}
-                  onClick={() =>
-                    updateSection(s.key, (x) => ({ ...x, removed: false, archive: false }))
-                  }
-                >
-                  {labels.editor.restore}
-                </button>
-              </div>
-            ) : (
-              <section
-                key={s.key}
-                className={ui.card}
-                aria-label={labels.editor.sectionLabel(si + 1)}
-              >
-                <div className="flex items-center gap-2">
-                  <input
-                    ref={register(s.key)}
-                    className={`${ui.input} font-semibold`}
-                    aria-label={labels.editor.sectionName}
-                    placeholder={labels.editor.sectionPlaceholder}
-                    value={s.name}
-                    enterKeyHint="next"
-                    onChange={(e) => updateSection(s.key, (x) => ({ ...x, name: e.target.value }))}
-                    onKeyDown={(e) => {
-                      if (e.key !== 'Enter') return
-                      e.preventDefault()
-                      if (s.tasks[0]) setFocusKey(s.tasks[0].key)
-                      else addTaskAfter(s.key)
-                    }}
-                  />
-                  {s.id && (
-                    <button
-                      type="button"
-                      className={smallAction}
-                      aria-label={labels.editor.archiveSectionLabel(s.name)}
-                      onClick={() => updateSection(s.key, (x) => ({ ...x, archive: true }))}
-                    >
-                      {labels.editor.archiveSection}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className={smallAction}
-                    aria-label={labels.editor.removeSectionLabel(s.name)}
-                    onClick={() => removeSection(s)}
-                  >
-                    {labels.editor.removeSection}
-                  </button>
-                </div>
-
-                {/* Lot 16 : travail au piano ou sur table, pour toutes les tâches de la section. */}
-                <div
-                  role="group"
-                  aria-label={labels.kind.chooseLabel(s.name)}
-                  className="mt-2 flex gap-1.5"
-                >
-                  {(['piano', 'table'] as const).map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      aria-pressed={s.kind === k}
-                      className={`min-h-11 rounded-full px-4 text-sm font-semibold ${
-                        s.kind === k ? 'bg-felt text-screen' : 'border border-line text-muted'
-                      }`}
-                      onClick={() => updateSection(s.key, (x) => ({ ...x, kind: k }))}
-                    >
-                      {labels.kind[k]}
-                    </button>
-                  ))}
-                </div>
-
-                <ul className="mt-1">
-                  {s.tasks.map((t, ti) => (
-                    <li
-                      key={t.key}
-                      className="flex items-center gap-1.5 border-b border-line py-1.5 last:border-b-0"
-                    >
-                      {t.removed || t.archive ? (
-                        <>
-                          <span
-                            className={`min-w-0 flex-1 py-2 text-sm text-muted ${t.removed ? 'line-through' : ''}`}
-                          >
-                            {t.label}{' '}
-                            <em className="not-italic">
-                              ({t.removed ? labels.editor.taskRemoved : labels.editor.taskArchived})
-                            </em>
-                          </span>
-                          <button
-                            type="button"
-                            className={`${smallAction} text-felt`}
-                            aria-label={labels.editor.restoreLabel(t.label)}
-                            onClick={() =>
-                              updateTask(s.key, t.key, (x) => ({
-                                ...x,
-                                removed: false,
-                                archive: false,
-                              }))
-                            }
-                          >
-                            {labels.editor.restore}
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <input
-                            ref={register(t.key)}
-                            className={`${ui.input} min-w-0 flex-1 py-2`}
-                            aria-label={labels.editor.taskLabel(s.name, ti + 1)}
-                            placeholder={labels.editor.taskPlaceholder}
-                            value={t.label}
-                            enterKeyHint="next"
-                            onChange={(e) =>
-                              updateTask(s.key, t.key, (x) => ({ ...x, label: e.target.value }))
-                            }
-                            onKeyDown={(e) => {
-                              if (e.key !== 'Enter') return
-                              e.preventDefault()
-                              addTaskAfter(s.key, t.key)
-                            }}
-                          />
-                          {t.id && (
-                            <button
-                              type="button"
-                              className={smallAction}
-                              aria-label={labels.editor.archiveTaskLabel(t.label)}
-                              onClick={() =>
-                                updateTask(s.key, t.key, (x) => ({ ...x, archive: true }))
-                              }
-                            >
-                              {labels.editor.archiveTask}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className={ui.iconButton}
-                            aria-label={labels.editor.removeTask(t.label)}
-                            onClick={() => removeTask(s.key, t)}
-                          >
-                            <CloseIcon />
-                          </button>
-                        </>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  type="button"
-                  className={`${ui.link} block`}
-                  onClick={() => addTaskAfter(s.key)}
-                >
-                  {labels.editor.addTask}
-                </button>
-              </section>
-            ),
+                {category && category.id !== fallbackCategory && (
+                  <span className="shrink-0 rounded-full bg-felt-soft px-2 py-0.5 text-[11px] font-bold text-felt">
+                    {category.name}
+                  </span>
+                )}
+              </button>
+            )
+          }}
+          task={(t, s) => (
+            <button
+              type="button"
+              aria-label={labels.editor.editTask(t.label)}
+              className="flex min-h-12 min-w-0 flex-1 items-center py-3 text-left text-[15px]"
+              onClick={() => setOpen({ section: s.key, task: t.key })}
+            >
+              <span className="truncate">{t.label}</span>
+              {hasTime(t) && (
+                <span className="ml-auto shrink-0 pl-2 text-xs text-muted tabular-nums">
+                  {formatDuration(t.realSec)}
+                </span>
+              )}
+            </button>
           )}
-          <button type="button" className={ui.secondary} onClick={addSection}>
-            {labels.editor.addSection}
-          </button>
-        </>
-      )}
+          pendingTask={(t, s) => (
+            <>
+              <span className="min-w-0 flex-1 truncate">
+                {t.removed ? <s>{t.label}</s> : t.label} ·{' '}
+                {t.removed ? labels.editor.taskRemoved : labels.editor.taskArchived}
+              </span>
+              <button
+                type="button"
+                className={restoreButton}
+                aria-label={labels.editor.restoreLabel(t.label)}
+                onClick={() =>
+                  updateTask(s.key, t.key, (x) => ({ ...x, removed: false, archive: false }))
+                }
+              >
+                {labels.editor.restore}
+              </button>
+            </>
+          )}
+          pendingSection={(s) => (
+            <div className="mb-3 flex min-h-[52px] items-center gap-2 rounded-2xl border border-dashed border-line py-1 pr-1.5 pl-3.5 text-sm text-muted">
+              <span className="min-w-0 flex-1 truncate">
+                {s.removed
+                  ? labels.editor.sectionRemoved(labels.editor.sectionLabel(s.name))
+                  : labels.editor.sectionArchived(labels.editor.sectionLabel(s.name))}
+              </span>
+              <button
+                type="button"
+                className={restoreButton}
+                aria-label={labels.editor.restoreLabel(labels.editor.sectionLabel(s.name))}
+                onClick={() =>
+                  updateSection(s.key, (x) => ({ ...x, removed: false, archive: false }))
+                }
+              >
+                {labels.editor.restore}
+              </button>
+            </div>
+          )}
+          sectionEnd={(s) => (
+            <label className="ml-3.5 flex min-h-12 items-center gap-2 border-t border-line pr-3.5 focus-within:shadow-[inset_0_-2px_0_var(--color-felt)]">
+              <span aria-hidden="true" className="w-4 text-center text-lg text-felt">
+                +
+              </span>
+              <input
+                ref={(el) => {
+                  if (el) addInputs.current.set(s.key, el)
+                  else addInputs.current.delete(s.key)
+                }}
+                className="min-h-11 min-w-0 flex-1 bg-transparent outline-none placeholder:font-semibold placeholder:text-felt focus:placeholder:font-normal focus:placeholder:text-muted"
+                aria-label={labels.editor.addTaskLabel(labels.editor.sectionLabel(s.name))}
+                placeholder={labels.editor.addTask}
+                value={adding[s.key] ?? ''}
+                enterKeyHint="next"
+                autoComplete="off"
+                onChange={(e) => setAdding((a) => ({ ...a, [s.key]: e.target.value }))}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return
+                  e.preventDefault()
+                  addTask(s.key)
+                }}
+                onBlur={() => addTask(s.key)}
+              />
+            </label>
+          )}
+        />
+      </div>
+      <button type="button" className={ui.secondary} onClick={() => setOpen({ section: null })}>
+        {labels.editor.addSection}
+      </button>
       <p className={`${ui.fact} mt-3`}>{labels.editor.hint}</p>
 
       {/* Pied toujours visible : on enregistre quand on veut. */}
@@ -446,6 +396,78 @@ export function ProjectEditorScreen() {
           {labels.common.save}
         </button>
       </div>
+
+      {open && !('task' in open) && (open.section === null || openSection) && (
+        <SectionSheet
+          isNew={open.section === null}
+          existing={openSection?.id !== undefined}
+          name={openSection?.name ?? ''}
+          categoryId={openSection ? categoryOf(openSection) : fallbackCategory}
+          categories={sheetCategories(openSection)}
+          canRemove={!openSection || !sectionHasTime(openSection)}
+          onClose={close}
+          onConfirm={(name, categoryId) => {
+            close()
+            if (!openSection) {
+              const s: SectionRow = {
+                key: key(),
+                name,
+                removed: false,
+                categoryId: categoryId === fallbackCategory ? null : (categoryId ?? null),
+                archivedTasksHaveTime: false,
+                tasks: [],
+              }
+              updateSections((all) => [...all, s])
+              setFocusKey(s.key)
+              return
+            }
+            updateSection(openSection.key, (x) => ({
+              ...x,
+              name,
+              categoryId: categoryId === categoryOf(x) ? x.categoryId : (categoryId ?? null),
+            }))
+          }}
+          onArchive={() => {
+            close()
+            if (openSection) updateSection(openSection.key, (x) => ({ ...x, archive: true }))
+          }}
+          onRemove={() => {
+            close()
+            if (!openSection) return
+            if (openSection.id) updateSection(openSection.key, (x) => ({ ...x, removed: true }))
+            else updateSections((all) => all.filter((x) => x.key !== openSection.key))
+          }}
+        />
+      )}
+
+      {openSection && openTask && (
+        <TaskSheet
+          label={openTask.label}
+          sectionKey={openSection.key}
+          sections={form.sections
+            .filter((s) => !isPending(s))
+            .map((s) => ({ key: s.key, name: s.name }))}
+          existing={openTask.id !== undefined}
+          canRemove={!hasTime(openTask)}
+          onClose={close}
+          onConfirm={(label, sectionKey) => {
+            close()
+            updateTask(openSection.key, openTask.key, (x) => ({ ...x, label }))
+            if (sectionKey !== openSection.key)
+              updateSections((all) => moveTask(all, openTask.key, sectionKey, null))
+          }}
+          onArchive={() => {
+            close()
+            updateTask(openSection.key, openTask.key, (x) => ({ ...x, archive: true }))
+          }}
+          onRemove={() => {
+            close()
+            if (openTask.id)
+              updateTask(openSection.key, openTask.key, (x) => ({ ...x, removed: true }))
+            else dropTask(openSection.key, openTask.key)
+          }}
+        />
+      )}
 
       <Sheet
         open={confirmLeave}
