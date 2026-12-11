@@ -47,7 +47,8 @@ export function ColumnChart({ columns, selected, onSelect, kind }: ColumnChartPr
   const beyondClass = kind === 'budget' ? 'fill-felt/45' : 'fill-ink'
   const peak = Math.max(3600, ...columns.map((c) => Math.max(c.real ?? 0, c.reference ?? 0)))
   const hours = Math.ceil(peak / 3600)
-  const step = hours > 6 ? 2 : 1
+  // Lot 27 : au plus ~6 lignes de repère, quelle que soit la période (une année monte à 40 h et plus).
+  const step = [1, 2, 5, 10, 20, 50, 100].find((s) => hours / s <= 6) ?? 200
   const max = Math.ceil(hours / step) * step * 3600
   const y = (v: number) => BASE - (v / max) * (BASE - TOP)
   const cw = (W - LEFT) / columns.length

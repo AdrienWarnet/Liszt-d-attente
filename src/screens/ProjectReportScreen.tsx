@@ -115,9 +115,9 @@ function Content({ report }: { report: ProjectPeriodReport }) {
             return (
               <li
                 key={r.start}
-                className="grid grid-cols-[5.5rem_1fr_3rem] items-center gap-x-2.5 gap-y-0.5 py-1.5 tabular-nums"
+                className="grid grid-cols-[7rem_1fr_3rem] items-center gap-x-2.5 gap-y-0.5 py-1.5 tabular-nums"
               >
-                <span className="text-sm font-semibold">{r.rowLabel}</span>
+                <span className="text-sm font-semibold whitespace-nowrap">{r.rowLabel}</span>
                 <Track real={r.real} planned={r.planned} scale={rowScale} color={report.color} />
                 <span className="text-right font-bold">{formatDuration(r.real)}</span>
                 {notes.length > 0 && (

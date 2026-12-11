@@ -81,13 +81,12 @@ function Dashboard({
       <div className="mb-3.5" />
 
       <section className={ui.panel} aria-label={words.byColumn[granularity]}>
-        <h3 className="text-[15px] font-bold">{words.byColumn[granularity]}</h3>
+        {/* Mois : les puces Par semaine / Par jour font office de titre. */}
+        {state.kind !== 'month' && (
+          <h3 className="text-[15px] font-bold">{words.byColumn[granularity]}</h3>
+        )}
         {state.kind === 'month' && (
-          <div
-            role="group"
-            aria-label={words.granularity.label}
-            className="mt-1.5 flex flex-wrap gap-1.5"
-          >
+          <div role="group" aria-label={words.granularity.label} className="flex flex-wrap gap-1.5">
             {(['week', 'day'] as const).map((g) => (
               <button
                 key={g}
