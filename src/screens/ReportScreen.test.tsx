@@ -1,7 +1,8 @@
-import { screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setSectionWeeks } from '../data/planning'
+import { listCategories } from '../data/categories'
+import { db } from '../data/db'
 import {
   archiveTask,
   createProject,
@@ -9,6 +10,7 @@ import {
   createTask,
   deleteProject,
 } from '../data/projects'
+import { REPORT_FILTER_STORAGE_KEY } from '../data/reportFilter'
 import { addManualEntry, startSession, startTask } from '../data/sessions'
 import { planTaskOnDay, setDailyBudget } from '../data/week'
 import { labels } from '../labels'
@@ -23,6 +25,7 @@ afterAll(() => vi.unstubAllEnvs())
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(T0)
+  localStorage.clear()
   await clearDb()
 })
 afterEach(() => vi.useRealTimers())
@@ -40,105 +43,161 @@ async function setup() {
   await addManualEntry(a.id, WEEK, 2 * H)
   await addManualEntry(b.id, '2026-11-10', 1 * H)
   await addManualEntry(c.id, '2026-11-10', 1 * H)
-  await planTaskOnDay(a.id, '2026-11-12', 4 * H) // lot 24 : prévu du projet = ses tâches
+  await planTaskOnDay(a.id, '2026-11-12', 4 * H)
   await archiveTask(b.id)
   await deleteProject(sonate.id)
-  await setSectionWeeks(s1.id, [WEEK])
-  return { ballade, a }
+  return { ballade, s2, a }
 }
 
-const panel = (name: string) => screen.getByRole('region', { name })
+/** Les chiffres se recalculent en asynchrone (useLiveQuery) : on attend la valeur. */
+const expectTile = (label: string, value: string) =>
+  vi.waitFor(() =>
+    expect(screen.getByText(label, { selector: 'span.block' }).nextSibling).toHaveTextContent(
+      value,
+    ),
+  )
+/** Lot 27 : le titre de la période ouvre une feuille (période, catégories), « Afficher » valide. */
+const openPicker = async () =>
+  userEvent.click(await screen.findByRole('button', { name: /changer la période/ }))
+const choosePeriod = async (name: string) => {
+  await openPicker()
+  const sheet = screen.getByRole('dialog')
+  await userEvent.click(within(sheet).getByRole('button', { name }))
+  await userEvent.click(within(sheet).getByRole('button', { name: labels.report.periods.show }))
+}
 
-describe('Écran Bilan hebdo (6.4)', () => {
+describe('Écran Bilan par période (lot 27)', () => {
   it('semaine vide : message, pas de tableau de bord', async () => {
     renderApp('/bilan')
     expect(await screen.findByText(labels.report.empty)).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: labels.report.byDay })).toBeNull()
+    expect(screen.getByText('Semaine du 9 nov.')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: labels.report.byColumn.day })).toBeNull()
   })
 
-  it('tuiles budget et réel sans phrase d’écart (lot 11), aucun « 0:00 » non saisi, aucun rouge', async () => {
+  it('semaine : tuiles réel et budget sans phrase d’écart ni rouge ; jour touché = son détail', async () => {
     await setup()
     renderApp('/bilan')
+    const chart = await screen.findByRole('region', { name: labels.report.byColumn.day })
+    // Une seule ligne « ‹ Semaine du 9 nov. ▾ › » : pas de rangée de boutons de période.
+    expect(screen.queryByRole('group', { name: labels.report.periods.label })).toBeNull()
+    await openPicker()
     expect(
-      await screen.findByText(labels.report.real, { selector: 'span.block' }),
-    ).toBeInTheDocument()
+      within(screen.getByRole('dialog')).getByRole('button', { name: labels.report.periods.week }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: labels.common.cancel }))
+    await expectTile(labels.report.real, '4:00')
+    await expectTile(labels.report.budget, '2:30')
     expect(document.body).not.toHaveTextContent(/au-dessus du budget|sous le budget|sur le budget/)
-    // Lot 22 : plus de tuile « Prévu projets ».
-    expect(screen.queryByText('Prévu projets')).toBeNull()
-    expect(
-      screen.getByText(labels.report.budget, { selector: 'span.block' }).nextSibling,
-    ).toHaveTextContent('2:30')
     expect(document.querySelector('.text-over, .bg-over, .bg-over-soft')).toBeNull()
-  })
-
-  it('graphique par jour : aujourd’hui sélectionné ; toucher lundi change l’encart', async () => {
-    await setup()
-    renderApp('/bilan')
-    const chart = await screen.findByRole('region', { name: labels.report.byDay })
-    expect(within(chart).getByText('mar. 10 nov.')).toBeInTheDocument()
-    expect(chart).not.toHaveTextContent(/au-dessus|sous le budget/)
-    await userEvent.click(within(chart).getByRole('button', { name: 'lun. 9 nov.' }))
-    expect(within(chart).getByRole('button', { name: 'lun. 9 nov.' })).toHaveAttribute(
+    expect(within(chart).getByText('Mardi 10 nov.')).toBeInTheDocument()
+    await userEvent.click(within(chart).getByRole('button', { name: 'Lundi 9 nov.' }))
+    expect(within(chart).getByRole('button', { name: 'Lundi 9 nov.' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    expect(chart).not.toHaveTextContent(/au-dessus|sous le budget/)
-    await userEvent.click(within(chart).getByRole('button', { name: 'mer. 11 nov.' }))
+    await userEvent.click(within(chart).getByRole('button', { name: 'Mercredi 11 nov.' }))
     expect(chart).toHaveTextContent(labels.report.chart.noBudget)
   })
 
-  it('par projet : répartition, % du prévu, supprimé, archivée, sections et tâches repliées', async () => {
+  it('mois : par semaine ou par jour, ‹ › change de mois', async () => {
     await setup()
     renderApp('/bilan')
-    const byProject = await screen.findByRole('region', { name: labels.report.byProject })
-    expect(byProject).toHaveTextContent('Ballade 75 %')
-    expect(byProject).toHaveTextContent('Sonate 25 %')
-    const [ballade, sonate] = within(byProject).getAllByTestId('report-project')
-    expect(ballade).toHaveTextContent('3:00 / 4:00 prévu')
-    expect(ballade).toHaveTextContent(labels.report.plannedPct(75))
-    expect(sonate).toHaveTextContent(labels.day.deleted)
-    expect(sonate).toHaveTextContent(labels.report.noProjectPlan)
-    expect(within(sonate).queryByRole('link', { name: labels.report.projectReport })).toBeNull()
-    const tasks = within(ballade).getByText(labels.report.seeTasks(2)).closest('details')!
-    expect(tasks).not.toHaveAttribute('open')
-    await userEvent.click(within(ballade).getByText(labels.report.seeTasks(2)))
-    expect(tasks).toHaveAttribute('open')
-    expect(within(tasks).getByText(labels.day.archived)).toBeInTheDocument()
-    expect(tasks).toHaveTextContent('m. 23-30Passagesprévu 4:00 · 2:00')
+    await choosePeriod(labels.report.periods.month)
+    expect(screen.getByText('Novembre 2026')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('region', { name: labels.report.byColumn.week }),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: labels.report.granularity.day }))
+    expect(
+      await screen.findByRole('region', { name: labels.report.byColumn.day }),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: labels.report.periods.previous }))
+    expect(screen.getByText('Octobre 2026')).toBeInTheDocument()
+    expect(await screen.findByText(labels.report.empty)).toBeInTheDocument()
+    await choosePeriod(labels.report.periods.quarter)
+    expect(screen.getByText('4e trimestre 2026')).toBeInTheDocument()
+    // Trimestre : le mois sous sa première semaine, pas des numéros de jour (retour d'Adele).
+    const quarter = await screen.findByRole('region', { name: labels.report.byColumn.week })
+    for (const m of ['oct.', 'nov.', 'déc.'])
+      expect(within(quarter).getByText(m)).toBeInTheDocument()
+    await choosePeriod(labels.report.periods.year)
+    expect(screen.getByText('2026')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('region', { name: labels.report.byColumn.month }),
+    ).toBeInTheDocument()
   })
 
-  it('chrono en cours : réel en direct, le bloc ouvert le reste après 10 s', async () => {
+  it('dates libres : deux champs de date', async () => {
+    await setup()
+    renderApp('/bilan')
+    await openPicker()
+    await userEvent.click(screen.getByRole('button', { name: labels.report.periods.custom }))
+    expect(screen.getByLabelText(labels.report.periods.from)).toHaveValue('2026-10-12')
+    expect(screen.getByLabelText(labels.report.periods.to)).toHaveValue('2026-11-10')
+    await userEvent.click(screen.getByRole('button', { name: labels.report.periods.show }))
+    expect(screen.getByText('Du 12 oct. au 10 nov.')).toBeInTheDocument()
+    await expectTile(labels.report.real, '4:00')
+  })
+
+  it('par projet : temps et part, projet supprimé ; toucher un projet ouvre son bilan sur la même semaine', async () => {
+    const { ballade } = await setup()
+    const router = renderApp('/bilan')
+    const byProject = await screen.findByRole('region', { name: labels.report.byProject })
+    const [first, second] = within(byProject).getAllByTestId('report-project')
+    expect(first).toHaveTextContent('Ballade3:0075 %')
+    expect(second).toHaveTextContent(`Sonate ${labels.day.deleted}1:0025 %`)
+    await userEvent.click(
+      screen.getByRole('button', { name: labels.report.openProject('Ballade') }),
+    )
+    expect(router.state.location.pathname).toBe(`/projets/${ballade.id}/bilan`)
+    expect(router.state.location.search).toContain('src=bilan')
+    expect(await screen.findByText('Semaine du 9 nov.')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: labels.report.periods.label })).toBeNull()
+    expect(await screen.findByText(labels.report.workedFor('4:00'))).toBeInTheDocument()
+  })
+
+  it('filtre par catégorie : réel filtré, budget jamais ; mémorisé', async () => {
+    const { s2 } = await setup()
+    const [, table] = await listCategories()
+    await db.sections.update(s2.id, { categoryId: table.id })
+    renderApp('/bilan')
+    await openPicker()
+    const filter = screen.getByRole('group', { name: labels.report.filter.label })
+    await userEvent.click(within(filter).getByRole('button', { name: 'Table' }))
+    expect(within(filter).getByRole('button', { name: 'Table' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    // Piano ne peut pas être décoché : au moins une catégorie reste affichée.
+    await userEvent.click(within(filter).getByRole('button', { name: 'Piano' }))
+    expect(within(filter).getByRole('button', { name: 'Piano' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await userEvent.click(screen.getByRole('button', { name: labels.report.periods.show }))
+    expect(screen.getByText(labels.report.filter.note('Piano'))).toBeInTheDocument()
+    await expectTile(labels.report.real, '3:00')
+    await expectTile(labels.report.budget, '2:30')
+    await vi.waitFor(() => expect(screen.getAllByTestId('report-project')).toHaveLength(1))
+    expect(localStorage.getItem(REPORT_FILTER_STORAGE_KEY)).toContain(table.id)
+    cleanup()
+    renderApp('/bilan')
+    expect(await screen.findByText(labels.report.filter.note('Piano'))).toBeInTheDocument()
+  })
+
+  it('chrono en cours : réel en direct', async () => {
     const { a } = await setup()
     const s = await startSession()
     await startTask(s.id, a.id)
     renderApp('/bilan')
     expect(await screen.findByText(/La session en cours est comptée en direct/)).toBeInTheDocument()
-    const byProject = panel(labels.report.byProject)
-    const [ballade] = within(byProject).getAllByTestId('report-project')
-    await userEvent.click(within(ballade).getByText(labels.report.seeTasks(2)))
     vi.setSystemTime(T0 + 30 * 60_000)
     await vi.waitFor(
       () =>
-        expect(within(byProject).getAllByTestId('report-project')[0]).toHaveTextContent(
-          '3:30 / 4:00 prévu',
-        ),
+        expect(
+          screen.getByText(labels.report.real, { selector: 'span.block' }).nextSibling,
+        ).toHaveTextContent('4:30'),
       { timeout: 8000 },
     )
-    expect(within(ballade).getByText(labels.report.seeTasks(2)).closest('details')).toHaveAttribute(
-      'open',
-    )
   }, 15000)
-
-  it('lien vers le bilan du projet ; plus de « Planning de la semaine » (lot 25)', async () => {
-    const { ballade } = await setup()
-    renderApp('/bilan')
-    expect(
-      await screen.findByRole('link', { name: labels.report.projectReport }),
-    ).toBeInTheDocument()
-    expect(screen.queryByText('Planning de la semaine')).toBeNull()
-    expect(screen.getByRole('link', { name: labels.report.projectReport })).toHaveAttribute(
-      'href',
-      `/projets/${ballade.id}/bilan`,
-    )
-  })
 })

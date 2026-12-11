@@ -19,6 +19,10 @@ export const ui = {
   iconButton: 'grid size-11 shrink-0 place-items-center rounded-full text-muted',
 } as const
 
+/** Puce à bascule (lot 27 : période, catégorie, une barre par jour ou par semaine). */
+export const pressedChip = (on: boolean) =>
+  `${ui.chip} ${on ? 'border-felt bg-felt text-screen' : 'text-muted'}`
+
 /** Classe de fond Tailwind pour une couleur de projet (`c0` … `c11`). */
 export const projectBg = {
   c0: 'bg-c0',

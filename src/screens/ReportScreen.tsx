@@ -1,123 +1,49 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { Bar } from '../components/Bar'
+import { FilterNote } from '../components/CategoryFilter'
+import { CategorySplit } from '../components/CategorySplit'
 import { ColumnChart } from '../components/ColumnChart'
+import { ChevronIcon } from '../components/icons'
+import { PeriodPicker } from '../components/PeriodPicker'
 import { Screen } from '../components/Screen'
 import { Tiles } from '../components/Tiles'
-import { ui } from '../components/ui'
+import { pressedChip, ui } from '../components/ui'
 import { useNow } from '../components/useNow'
-import { WeekNav } from '../components/WeekNav'
-import { addWeeks, today, weekStart } from '../data/dates'
+import { isCategoryActive } from '../data/categories'
+import { today } from '../data/dates'
 import { formatDuration } from '../data/durations'
-import { useWeeklyReport } from '../data/hooks'
-import { CategorySplit } from '../components/CategorySplit'
-import type { CategoryShare } from '../data/categories'
+import { useCategories, usePeriodReport } from '../data/hooks'
+import type { Granularity } from '../data/period'
 import type { ProjectColor } from '../data/projects'
-import type { ReportProject, WeeklyReport } from '../data/report'
-import { formatGap } from '../data/week'
+import type { PeriodReport } from '../data/report'
+import { useHiddenCategories } from '../data/reportFilter'
 import { labels } from '../labels'
-
-/** Lot 26 : catégories autres que celle par défaut (ex. Piano), pour « dont Écrit 0:15 ». */
-const otherCategories = (shares: readonly CategoryShare[]) => shares.filter((c) => !c.isDefault)
+import {
+  granularityOf,
+  readPeriodState,
+  resolvePeriod,
+  writePeriodState,
+  type PeriodState,
+} from './report/periodState'
 
 const colorVar = (color: ProjectColor) => ({ background: `var(--color-${color})` })
-const swatch = 'mr-1.5 inline-block size-2.5 rounded-[3px] align-[-1px]'
+const swatch = 'mr-1.5 inline-block size-2.5 shrink-0 rounded-[3px] align-[-1px]'
+const KINDS = ['week', 'month', 'quarter', 'year', 'custom'] as const
 
-function ProjectCard({ p }: { p: ReportProject }) {
-  const words = labels.report
-  const gap =
-    p.real !== null && p.planned !== null && p.real > p.planned
-      ? formatGap(p.real, p.planned, 'planned')
-      : null
-  return (
-    <div
-      className="flex flex-col gap-1.5 border-t border-line pt-3.5 pb-1"
-      data-testid="report-project"
-    >
-      <div className="flex items-baseline justify-between gap-2.5">
-        <span className="min-w-0 text-[15px]">
-          <i className={swatch} style={colorVar(p.color)} aria-hidden="true" />
-          <b>{p.project.name}</b>
-          {p.deleted && <span className="text-muted"> {labels.day.deleted}</span>}
-        </span>
-        <span className="whitespace-nowrap tabular-nums">
-          <strong className="text-xl">{formatDuration(p.real)}</strong>
-          <small className="text-xs text-muted">
-            {p.planned !== null ? words.ofPlanned(formatDuration(p.planned)) : words.noPlannedShort}
-          </small>
-        </span>
-      </div>
-      {p.planned !== null && <Bar value={p.real} reference={p.planned} />}
-      <p className={ui.fact}>
-        {p.planned !== null
-          ? words.plannedPct(p.plannedPct ?? 0) + (gap ? ` · ${gap}` : '')
-          : words.noProjectPlan}
-        {otherCategories(p.categories).length > 0 &&
-          ` · ${labels.categories.share(
-            otherCategories(p.categories).map((c) => ({
-              name: c.name,
-              duration: formatDuration(c.realSec),
-            })),
-          )}`}
-      </p>
-
-      <details>
-        <summary className="flex min-h-11 cursor-pointer items-center text-[13px] font-semibold text-felt">
-          {words.seeSections(p.sections.length)}
-        </summary>
-        <div className="my-1 flex flex-col gap-1.5">
-          {p.sections.map((s) => (
-            <div
-              key={s.section.id}
-              className="grid grid-cols-[minmax(0,1.3fr)_1fr_auto] items-center gap-2.5 text-[13px]"
-            >
-              <span className="truncate">{s.section.name}</span>
-              <span className="relative h-1.5 overflow-hidden rounded-[3px] bg-line">
-                <i
-                  className="absolute inset-y-0 left-0 rounded-[3px]"
-                  style={{ ...colorVar(p.color), width: `${s.sharePct ?? 0}%` }}
-                />
-              </span>
-              <span className="font-semibold tabular-nums">{formatDuration(s.real)}</span>
-            </div>
-          ))}
-        </div>
-      </details>
-
-      <details>
-        <summary className="flex min-h-11 cursor-pointer items-center text-[13px] font-semibold text-felt">
-          {words.seeTasks(p.taskCount)}
-        </summary>
-        {p.sections.flatMap((s) =>
-          s.tasks.map((t) => (
-            <div
-              key={t.task.id}
-              className="flex justify-between gap-2.5 border-t border-line py-1.5 text-[13px]"
-            >
-              <span>
-                {t.task.label}
-                {t.archived && <span className="text-muted"> {labels.day.archived}</span>}
-                <span className={`${ui.crumb} block`}>{s.section.name}</span>
-              </span>
-              <span className="text-right text-muted tabular-nums">
-                {t.planned !== null && words.taskPlanned(formatDuration(t.planned))}
-                {formatDuration(t.real)}
-              </span>
-            </div>
-          )),
-        )}
-      </details>
-
-      {!p.deleted && (
-        <Link to={`/projets/${p.project.id}/bilan`} className={`${ui.link} block`}>
-          {words.projectReport}
-        </Link>
-      )}
-    </div>
-  )
-}
-
-function Dashboard({ report }: { report: WeeklyReport }) {
+function Dashboard({
+  report,
+  state,
+  granularity,
+  onChange,
+  onOpenProject,
+}: {
+  report: PeriodReport
+  state: PeriodState
+  granularity: Granularity
+  onChange: (s: PeriodState) => void
+  onOpenProject: (projectId: string) => void
+}) {
   const words = labels.report
   const [selected, setSelected] = useState<number | null>(null)
   const withReal = report.projects.filter((p) => p.real)
@@ -138,41 +64,59 @@ function Dashboard({ report }: { report: WeeklyReport }) {
                 {words.real}
               </>
             ),
-            value: formatDuration(report.week.real),
+            value: formatDuration(report.real),
           },
-          { label: words.budget, value: formatDuration(report.week.budget) },
+          { label: words.budget, value: formatDuration(report.budget) },
         ]}
       />
-      <Bar value={report.week.real} reference={report.week.budget} beyondIsGood />
-      <CategorySplit shares={report.week.categories} className={`${ui.fact} mt-1.5 block`} />
+      <Bar value={report.real} reference={report.budget} beyondIsGood />
+      <CategorySplit shares={report.categories} className={`${ui.fact} mt-1.5 block`} />
       {/* Lot 11 : budget et réalisé seulement, sans phrase d'écart. */}
-      {(report.week.budget === null || report.live) && (
+      {(report.budget === null || report.live) && (
         <p className={`${ui.fact} mt-1.5`}>
-          {report.week.budget === null && words.noBudget}
+          {report.budget === null && words.noBudget}
           {report.live && words.liveNote}
         </p>
       )}
       <div className="mb-3.5" />
 
-      <section className={ui.panel} aria-label={words.byDay}>
-        <h3 className="text-[15px] font-bold">{words.byDay}</h3>
+      <section className={ui.panel} aria-label={words.byColumn[granularity]}>
+        {/* Mois : les puces Par semaine / Par jour font office de titre. */}
+        {state.kind !== 'month' && (
+          <h3 className="text-[15px] font-bold">{words.byColumn[granularity]}</h3>
+        )}
+        {state.kind === 'month' && (
+          <div role="group" aria-label={words.granularity.label} className="flex flex-wrap gap-1.5">
+            {(['week', 'day'] as const).map((g) => (
+              <button
+                key={g}
+                type="button"
+                aria-pressed={granularity === g}
+                className={pressedChip(granularity === g)}
+                onClick={() => onChange({ ...state, perDay: g === 'day' })}
+              >
+                {words.granularity[g]}
+              </button>
+            ))}
+          </div>
+        )}
         <ColumnChart
           kind="budget"
-          selected={selected ?? report.defaultSelectedDay}
+          selected={selected ?? report.defaultSelected}
           onSelect={setSelected}
-          columns={report.days.map((d) => ({
-            label: d.shortLabel,
-            full: d.fullLabel,
-            real: d.real,
-            reference: d.budget,
+          columns={report.columns.map((c) => ({
+            label: c.label,
+            full: c.full,
+            real: c.real,
+            reference: c.budget,
           }))}
         />
-        <p className={`${ui.fact} mt-1.5`}>{words.tapDay}</p>
+        <p className={`${ui.fact} mt-1.5`}>{words.tapColumn}</p>
       </section>
 
       <section className={ui.panel} aria-label={words.byProject}>
         <h3 className="text-[15px] font-bold">{words.byProject}</h3>
-        {report.week.real ? (
+        {report.real ? (
           <>
             <p className={ui.fact}>{words.split}</p>
             <div className="my-1 mb-1.5 flex h-3.5 gap-0.5 overflow-hidden rounded-[5px]">
@@ -185,44 +129,91 @@ function Dashboard({ report }: { report: WeeklyReport }) {
                 />
               ))}
             </div>
-            <div className="mb-1.5 flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-muted">
-              {withReal.map((p) => (
-                <span key={p.project.id}>
-                  <i className={swatch} style={colorVar(p.color)} aria-hidden="true" />
-                  {p.project.name}{' '}
-                  <b className="text-ink tabular-nums">{words.percent(p.sharePct ?? 0)}</b>
-                </span>
-              ))}
-            </div>
           </>
         ) : null}
-        {report.projects.map((p) => (
-          <ProjectCard key={p.project.id} p={p} />
-        ))}
+        {/* Lot 27 (version B) : une ligne par projet ; la toucher ouvre son bilan sur la même période. */}
+        <ul>
+          {report.projects.map((p) => (
+            <li key={p.project.id} className="border-t border-line first:border-t-0">
+              <button
+                type="button"
+                aria-label={words.openProject(p.project.name)}
+                className="flex min-h-[52px] w-full items-center gap-2 text-left"
+                onClick={() => onOpenProject(p.project.id)}
+                data-testid="report-project"
+              >
+                <i className={swatch} style={colorVar(p.color)} aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate font-semibold">
+                  {p.project.name}
+                  {p.deleted && (
+                    <span className="font-normal text-muted"> {labels.day.deleted}</span>
+                  )}
+                </span>
+                <span className="font-bold whitespace-nowrap tabular-nums">
+                  {formatDuration(p.real)}
+                  {p.sharePct !== null && (
+                    <span className="ml-1.5 font-medium text-muted">
+                      {words.percent(p.sharePct)}
+                    </span>
+                  )}
+                </span>
+                <span className="text-muted" aria-hidden="true">
+                  <ChevronIcon />
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {report.projects.length > 0 && <p className={ui.fact}>{words.tapProject}</p>}
       </section>
     </>
   )
 }
 
-/** Onglet Bilan : tableau de bord de la semaine (proto `V.bilan`). */
+/** Onglet Bilan : tableau de bord d'une période (lot 27), la semaine par défaut. */
 export function ReportScreen() {
   const [params, setParams] = useSearchParams()
-  const ws = params.get('w') ?? weekStart(today())
+  const navigate = useNavigate()
+  const day = today()
+  const state = readPeriodState(params, 'week', day)
+  const period = resolvePeriod(state, day)
+  const granularity = granularityOf(state, period)
   // Rafraîchi toutes les 5 s (comme le proto) : la session en cours est comptée en direct.
   const now = useNow(5000)
-  const report = useWeeklyReport(ws, now)
+  const categories = (useCategories() ?? []).filter(isCategoryActive)
+  const [hiddenAll, setHidden] = useHiddenCategories()
+  const hidden = hiddenAll.filter((id) => categories.some((c) => c.id === id))
+  const report = usePeriodReport(period, granularity, hidden, now)
+  const change = (s: PeriodState) => setParams(writePeriodState(s), { replace: true })
 
   return (
     <Screen title={labels.tabs.review}>
-      <WeekNav
-        weekStart={ws}
-        onMove={(d) => setParams({ w: addWeeks(ws, d) }, { replace: true })}
+      <PeriodPicker
+        kinds={KINDS}
+        state={state}
+        period={period}
+        onChange={change}
+        filter={{ categories, hidden, onChange: setHidden }}
       />
+      <FilterNote categories={categories} hidden={hidden} note={labels.report.filter.note} />
       {report?.isEmpty && (
         <p className="px-2.5 py-10 text-center leading-normal text-muted">{labels.report.empty}</p>
       )}
-      {/* `key` : la sélection du graphique repart du jour par défaut quand on change de semaine. */}
-      {report && !report.isEmpty && <Dashboard key={ws} report={report} />}
+      {/* `key` : la sélection du graphique repart de la colonne par défaut quand la période change. */}
+      {report && !report.isEmpty && (
+        <Dashboard
+          key={`${period.start}-${period.end}-${granularity}`}
+          report={report}
+          state={state}
+          granularity={granularity}
+          onChange={change}
+          onOpenProject={(id) =>
+            navigate(
+              `/projets/${id}/bilan?${new URLSearchParams({ ...writePeriodState(state), src: 'bilan' })}`,
+            )
+          }
+        />
+      )}
     </Screen>
   )
 }

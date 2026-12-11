@@ -16,7 +16,8 @@ import { isValidationError } from './errors'
 import { migrateSections, migrateToCategories } from './migrations'
 import { loadProjectDraft, saveProjectDraft } from './projectEditor'
 import { archiveProject, createProject, createSection, createTask, deleteProject } from './projects'
-import { getWeeklyReport } from './report'
+import { slidingPeriod } from './period'
+import { getPeriodReport } from './report'
 import { addManualEntry, getRealTime } from './sessions'
 import type { Project, Section } from './types'
 import { getWeekOverview } from './week'
@@ -319,12 +320,9 @@ describe('temps réel par catégorie', () => {
       ['Piano', 3600],
       ['Écrit', 1200],
     ])
-    const report = await getWeeklyReport(WEEK, Date.now())
-    expect(split(report.week.categories)).toEqual([
-      ['Piano', 3600],
-      ['Écrit', 1200],
-    ])
-    expect(split(report.projects[0].categories)).toEqual([
+    const report = await getPeriodReport(slidingPeriod('week', WEEK), 'day', [], Date.now())
+    expect(report.real).toBe(4800)
+    expect(split(report.categories)).toEqual([
       ['Piano', 3600],
       ['Écrit', 1200],
     ])

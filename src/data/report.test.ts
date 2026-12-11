@@ -1,142 +1,119 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { listCategories } from './categories'
 import { db } from './db'
-import { setSectionWeeks } from './planning'
-import { archiveTask, createProject, createSection, createTask, deleteProject } from './projects'
-import { defaultSelection, getProjectReport, getWeeklyReport } from './report'
+import { customPeriod, slidingPeriod } from './period'
+import {
+  archiveTask,
+  createProject,
+  createSection,
+  createTask,
+  deleteProject,
+  updateSection,
+} from './projects'
+import { defaultSelection, getPeriodReport, getProjectPeriodReport } from './report'
 import { addManualEntry, startSession, startTask } from './sessions'
-import { planTaskOnDay, setDailyBudget, setProjectWeekPlan } from './week'
+import { planTaskOnDay, setDailyBudget } from './week'
 
-const WEEK = '2026-11-09'
 const H = 3600
-const MON_18H = Date.UTC(2026, 10, 9, 17)
+const NOV = slidingPeriod('month', '2026-11-18')
+const NOW = Date.UTC(2026, 10, 18, 17) // mercredi 18 nov. 18:00
 
 beforeAll(() => vi.stubEnv('TZ', 'Europe/Paris'))
 afterAll(() => vi.unstubAllEnvs())
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(MON_18H)
+  vi.setSystemTime(NOW)
   await Promise.all(db.tables.map((t) => t.clear()))
 })
 afterEach(() => vi.useRealTimers())
 
 async function setup() {
-  const ballade = await createProject({ name: 'Ballade' })
-  const dechiffrage = await createProject({ name: 'Déchiffrage' })
-  const s1 = await createSection(ballade.id, 'Passages')
-  const s2 = await createSection(ballade.id, 'Page 1')
-  const s3 = await createSection(dechiffrage.id, 'Clementi')
-  const a = await createTask(s1.id, 'm. 23-30')
-  const b = await createTask(s2.id, 'Lignes 3 et 4')
-  const c = await createTask(s3.id, 'Sonatine')
-  return { ballade, dechiffrage, s1, s2, s3, a, b, c }
+  const ballade = await createProject({ name: 'Ballade', startDate: '2026-10-20' })
+  const sonate = await createProject({ name: 'Sonate' })
+  const expo = await createSection(ballade.id, 'Exposition')
+  const analyse = await createSection(ballade.id, 'Analyse')
+  const mvt = await createSection(sonate.id, 'Mvt 2')
+  const [, table] = await listCategories()
+  await db.sections.update(analyse.id, { categoryId: table.id })
+  await updateSection(expo.id, { progress: 'Tempo 60' })
+  const a = await createTask(expo.id, 'm. 1-35')
+  const b = await createTask(expo.id, 'Coda')
+  const c = await createTask(analyse.id, 'Plan tonal')
+  const d = await createTask(mvt.id, 'Thème')
+  return { ballade, sonate, expo, analyse, table, a, b, c, d }
 }
 
-describe('bilan hebdo (6.2)', () => {
-  it('semaine vide → vide, budget et réel null, aucun projet', async () => {
+describe('Bilan sur une période (lot 27)', () => {
+  it('période vide : vide, réel et budget null (jamais 0), aucun projet', async () => {
     await setup()
-    const r = await getWeeklyReport(WEEK, MON_18H)
+    const r = await getPeriodReport(NOV, 'week', [], NOW)
     expect(r.isEmpty).toBe(true)
-    expect(r.week).toEqual({
-      real: null,
-      categories: [],
-      budget: null,
-      plannedProjects: null,
-      gap: null,
-    })
+    expect([r.real, r.budget]).toEqual([null, null])
     expect(r.projects).toEqual([])
-    expect(r.live).toBe(false)
+    expect(r.columns.map((c) => [c.real, c.budget])).toEqual(Array(6).fill([null, null]))
   })
 
-  it('jours, projets, parts, % du prévu, sections et tâches', async () => {
-    const { ballade, dechiffrage, a, b, c } = await setup()
-    await setDailyBudget(WEEK, 1.5 * H)
-    await setDailyBudget('2026-11-10', 1 * H)
-    await addManualEntry(a.id, WEEK, 2 * H)
-    await addManualEntry(b.id, '2026-11-10', 1 * H)
-    await addManualEntry(c.id, '2026-11-10', 1 * H)
-    // Lot 24 : prévu du projet = somme des tâches prévues (1:00 + 3:00).
-    await planTaskOnDay(a.id, WEEK, 1 * H)
-    await planTaskOnDay(b.id, '2026-11-10', 3 * H)
-    await setProjectWeekPlan(ballade.id, WEEK, 9 * H) // ancien prévu à la main : ignoré
-    await planTaskOnDay(a.id, '2026-11-11', null)
+  it('mois par semaine : budget = somme des budgets du jour, réel par semaine, projets et parts', async () => {
+    const { ballade, sonate, a, b, c, d } = await setup()
+    await setDailyBudget('2026-11-02', 1 * H)
+    await setDailyBudget('2026-11-17', 2 * H)
+    await addManualEntry(a.id, '2026-11-03', 1 * H)
+    await addManualEntry(b.id, '2026-11-17', 0.5 * H)
+    await addManualEntry(c.id, '2026-11-17', 0.5 * H)
+    await addManualEntry(d.id, '2026-11-10', 2 * H)
+    await addManualEntry(d.id, '2026-10-30', 5 * H) // hors période
+    await planTaskOnDay(a.id, '2026-11-20', 1.5 * H)
+    await archiveTask(b.id) // le temps des tâches archivées compte
+    await deleteProject(sonate.id) // et celui des projets supprimés
 
-    const r = await getWeeklyReport(WEEK, MON_18H)
+    const r = await getPeriodReport(NOV, 'week', [], NOW)
     expect(r.isEmpty).toBe(false)
-    expect(r.week).toEqual({
-      real: 4 * H,
-      categories: [expect.objectContaining({ name: 'Piano', realSec: 4 * H, isDefault: true })],
-      budget: 2.5 * H,
-      plannedProjects: 4 * H,
-      gap: 1.5 * H,
-    })
-    expect(r.days.slice(0, 2).map((d) => [d.shortLabel, d.real, d.budget, d.gap])).toEqual([
-      ['lun 9', 2 * H, 1.5 * H, 0.5 * H],
-      ['mar 10', 2 * H, 1 * H, 1 * H],
+    expect(r.budget).toBe(3 * H)
+    expect(r.real).toBe(4 * H)
+    expect(r.columns.map((c) => c.label)).toEqual(['1', '2–8', '9–15', '16–22', '23–29', '30'])
+    expect(r.columns.map((c) => c.real)).toEqual([null, 1 * H, 2 * H, 1 * H, null, null])
+    expect(r.columns.map((c) => c.budget)).toEqual([null, 1 * H, null, 2 * H, null, null])
+    expect(r.defaultSelected).toBe(3) // semaine d'aujourd'hui
+    expect(r.categories.map((s) => [s.name, s.realSec])).toEqual([
+      ['Piano', 3.5 * H],
+      ['Table', 0.5 * H],
     ])
-    expect(r.days[2]).toMatchObject({ real: null, budget: null, gap: null })
-    expect(r.defaultSelectedDay).toBe(0)
-
-    const [p1, p2] = r.projects
-    expect([
-      p1.project.name,
-      p1.color,
-      p1.real,
-      p1.planned,
-      p1.sharePct,
-      p1.plannedPct,
-      p1.gap,
-    ]).toEqual(['Ballade', 'c0', 3 * H, 4 * H, 75, 75, -1 * H])
-    expect(p1.sections.map((s) => [s.section.name, s.real, s.sharePct])).toEqual([
-      ['Passages', 2 * H, 67],
-      ['Page 1', 1 * H, 33],
+    expect(
+      r.projects.map((p) => [p.project.name, p.real, p.planned, p.sharePct, p.deleted]),
+    ).toEqual([
+      ['Ballade', 2 * H, 1.5 * H, 50, false],
+      ['Sonate', 2 * H, null, 50, true],
     ])
-    expect(p1.sections[0].tasks[0]).toMatchObject({ planned: 1 * H, real: 2 * H, archived: false })
-    expect(p1.taskCount).toBe(2)
-    expect([p2.project.name, p2.sharePct, p2.planned, p2.plannedPct]).toEqual([
-      'Déchiffrage',
-      25,
-      null,
-      null,
-    ])
-    void dechiffrage
+    expect(r.projects[0].project.id).toBe(ballade.id)
   })
 
-  it('tâche archivée et projet supprimé avec du réel → présents', async () => {
-    const { dechiffrage, a, c } = await setup()
-    await addManualEntry(a.id, WEEK, 600)
-    await addManualEntry(c.id, WEEK, 900)
-    await archiveTask(a.id)
-    await deleteProject(dechiffrage.id)
-    const r = await getWeeklyReport(WEEK, MON_18H)
-    expect(r.projects.map((p) => [p.project.name, p.deleted])).toEqual([
-      ['Ballade', false],
-      ['Déchiffrage', true],
-    ])
-    expect(r.projects[0].sections[0].tasks[0].archived).toBe(true)
+  it('filtre : une catégorie masquée sort du réel et du prévu, jamais du budget', async () => {
+    const { table, a, c } = await setup()
+    await setDailyBudget('2026-11-17', 2 * H)
+    await addManualEntry(a.id, '2026-11-17', 1 * H)
+    await addManualEntry(c.id, '2026-11-17', 1 * H)
+    await planTaskOnDay(c.id, '2026-11-19', 1 * H)
+    const r = await getPeriodReport(NOV, 'week', [table.id], NOW)
+    expect(r.real).toBe(1 * H)
+    expect(r.budget).toBe(2 * H)
+    expect(r.categories.map((s) => s.name)).toEqual(['Piano'])
+    expect(r.projects.map((p) => [p.real, p.planned])).toEqual([[1 * H, null]])
   })
 
-  it('projet avec seulement un prévu : présent ; sans réel ni prévu : absent', async () => {
-    const { c } = await setup()
-    await planTaskOnDay(c.id, WEEK, 2 * H)
-    const r = await getWeeklyReport(WEEK, MON_18H)
-    expect(r.projects.map((p) => [p.project.name, p.real, p.plannedPct])).toEqual([
-      ['Déchiffrage', null, 0],
-    ])
-  })
-
-  it('session en cours comptée jusqu’à maintenant, « en direct »', async () => {
+  it('une session en cours compte en direct dans sa période', async () => {
     const { a } = await setup()
-    const s = await startSession()
-    await startTask(s.id, a.id)
-    const r = await getWeeklyReport(WEEK, MON_18H + 25 * 60_000)
+    const session = await startSession()
+    await startTask(session.id, a.id)
+    const r = await getPeriodReport(NOV, 'day', [], NOW + 25 * 60_000)
     expect(r.live).toBe(true)
-    expect(r.week.real).toBe(25 * 60)
-    expect((await getWeeklyReport('2026-11-02', MON_18H)).live).toBe(false)
+    expect(r.real).toBe(25 * 60)
+    expect(r.columns).toHaveLength(30)
+    expect(
+      (await getPeriodReport(slidingPeriod('month', '2026-10-01'), 'week', [], NOW)).live,
+    ).toBe(false)
   })
-})
 
-describe('sélection par défaut', () => {
-  it('le repère, sinon la dernière colonne avec données, sinon la première', () => {
+  it('colonne par défaut : aujourd’hui, sinon la dernière avec des données', () => {
     const col = (highlight: boolean, hasData: boolean) => ({ highlight, hasData })
     expect(defaultSelection([col(false, true), col(true, false), col(false, true)])).toBe(1)
     expect(defaultSelection([col(false, true), col(false, true), col(false, false)])).toBe(1)
@@ -144,50 +121,103 @@ describe('sélection par défaut', () => {
   })
 })
 
-describe('bilan projet (6.3)', () => {
-  it('projet sans aucun temps : réel total null, sections présentes avec réel null', async () => {
-    const { ballade, s1 } = await setup()
-    // Lot 25 : un ancien placement du planning n'élargit plus le graphique.
-    await setSectionWeeks(s1.id, ['2026-10-12'])
-    const r = (await getProjectReport(ballade.id, MON_18H))!
-    expect(r.realTotal).toBeNull()
-    expect(r.weeksWorked).toBe(0)
-    expect(r.activeTaskCount).toBe(2)
-    expect(r.sections.map((s) => [s.section.name, s.real, s.progress])).toEqual([
-      ['Passages', null, null],
-      ['Page 1', null, null],
+describe('Bilan d’un projet sur une période (lot 27)', () => {
+  it('mois : travaillé face au prévu, semaine par semaine, fin du mois à venir résumée', async () => {
+    const { ballade, d, a, b, c } = await setup()
+    await addManualEntry(a.id, '2026-11-03', 1 * H)
+    await addManualEntry(b.id, '2026-11-17', 0.5 * H)
+    await addManualEntry(c.id, '2026-11-18', 0.5 * H)
+    await addManualEntry(d.id, '2026-11-10', 2 * H)
+    await planTaskOnDay(a.id, '2026-11-04', 0.5 * H)
+    await planTaskOnDay(a.id, '2026-11-20', 1 * H)
+    await archiveTask(b.id)
+
+    const r = (await getProjectPeriodReport(ballade.id, NOV, null, [], NOW))!
+    expect(r.granularity).toBe('week')
+    expect([r.real, r.planned, r.sharePct]).toEqual([2 * H, 1.5 * H, 50])
+    // 23–29 et 30 nov. : à venir, rien de prévu → une seule phrase.
+    expect(r.rows.map((x) => [x.rowLabel, x.real, x.planned, x.isCurrent])).toEqual([
+      ['1 nov.', null, null, false],
+      ['2–8 nov.', 1 * H, 0.5 * H, false],
+      ['9–15 nov.', null, null, false],
+      ['16–22 nov.', 1 * H, 1 * H, true],
     ])
-    expect(r.weeks.map((w) => w.weekStart)).toEqual([WEEK, '2026-11-16'])
-    expect(r.defaultSelectedWeek).toBe(0)
+    expect(r.upcoming).toEqual({ start: '2026-11-23', end: '2026-11-30' })
+    expect(
+      r.sections.map((s) => [
+        s.section.name,
+        s.categoryName,
+        s.real,
+        s.sharePct,
+        s.progress,
+        s.tasks.map((t) => [t.task.label, t.real, t.archived]),
+      ]),
+    ).toEqual([
+      [
+        'Exposition',
+        null,
+        1.5 * H,
+        75,
+        'Tempo 60',
+        [
+          ['m. 1-35', 1 * H, false],
+          ['Coda', 0.5 * H, true],
+        ],
+      ],
+      ['Analyse', 'Table', 0.5 * H, 25, null, [['Plan tonal', 0.5 * H, false]]],
+    ])
   })
 
-  it('réel total, semaines travaillées, plage avec un trou, tâche archivée', async () => {
-    const { ballade, s1, a, b } = await setup()
-    await addManualEntry(a.id, '2026-10-27', 1 * H) // semaine du 26 oct.
-    await addManualEntry(b.id, WEEK, 2 * H)
-    await planTaskOnDay(b.id, '2026-10-28', 3 * H)
-    await setSectionWeeks(s1.id, [WEEK, '2026-11-16'])
-    await setSectionWeeks(s1.id, [WEEK, '2026-11-16', '2026-11-23'])
-    await archiveTask(a.id)
-    const r = (await getProjectReport(ballade.id, MON_18H))!
-    expect([r.realTotal, r.weeksWorked, r.activeTaskCount]).toEqual([3 * H, 2, 1])
-    expect(r.weeks.map((w) => [w.shortLabel, w.real, w.planned])).toEqual([
-      ['26 oct', 1 * H, 3 * H],
-      ['2 nov', null, null],
-      ['9 nov', 2 * H, null],
-      ['16 nov', null, null],
-    ])
-    expect(r.weeks[0].gap).toBe(-2 * H)
-    expect(r.defaultSelectedWeek).toBe(2)
-    expect(r.sections[0]).toMatchObject({ real: 1 * H })
-    expect(r.sections[0].tasks[0]).toMatchObject({ real: 1 * H, archived: true })
+  it('rien sur la période : null partout, aucune section', async () => {
+    const { ballade } = await setup()
+    const r = (await getProjectPeriodReport(ballade.id, NOV, null, [], NOW))!
+    expect([r.real, r.planned, r.sharePct]).toEqual([null, null, null])
+    expect(r.sections).toEqual([])
+    expect(r.rows.every((x) => x.real === null && x.planned === null)).toBe(true)
   })
 
-  it('le temps d’une session compte dans son projet, sur toute la durée', async () => {
+  it('filtre : les sections de la catégorie masquée disparaissent', async () => {
+    const { ballade, table, a, c } = await setup()
+    await addManualEntry(a.id, '2026-11-17', 1 * H)
+    await addManualEntry(c.id, '2026-11-17', 1 * H)
+    const r = (await getProjectPeriodReport(ballade.id, NOV, null, [table.id], NOW))!
+    expect(r.real).toBe(1 * H)
+    expect(r.sections.map((s) => s.section.name)).toEqual(['Exposition'])
+  })
+
+  it('toute la vie du projet : de sa date de début à aujourd’hui, un mois par ligne', async () => {
     const { ballade, a } = await setup()
-    const s = await startSession()
-    await startTask(s.id, a.id)
-    const r = (await getProjectReport(ballade.id, MON_18H + 30 * 60_000))!
-    expect(r.realTotal).toBe(1800)
+    await addManualEntry(a.id, '2026-09-15', 1 * H) // avant la date de début : compte aussi
+    await addManualEntry(a.id, '2026-11-03', 1 * H)
+    const all = { kind: 'all' as const, start: '2026-11-18', end: '2026-11-18' }
+    const r = (await getProjectPeriodReport(ballade.id, all, null, [], NOW))!
+    expect([r.period.start, r.period.end]).toEqual(['2026-09-15', '2026-11-18'])
+    expect(r.granularity).toBe('week')
+    expect(r.real).toBe(2 * H)
+    const months = (await getProjectPeriodReport(ballade.id, all, 'month', [], NOW))!.rows.map(
+      (x) => [x.rowLabel, x.real],
+    )
+    expect(months).toEqual([
+      ['sept.', 1 * H],
+      ['oct.', null],
+      ['nov.', 1 * H],
+    ])
+  })
+
+  it('dates libres : un jour par ligne', async () => {
+    const { ballade, a } = await setup()
+    await addManualEntry(a.id, '2026-11-17', 1 * H)
+    const r = (await getProjectPeriodReport(
+      ballade.id,
+      customPeriod('2026-11-16', '2026-11-18'),
+      null,
+      [],
+      NOW,
+    ))!
+    expect(r.rows.map((x) => [x.rowLabel, x.real, x.isCurrent])).toEqual([
+      ['lun. 16', null, false],
+      ['mar. 17', 1 * H, false],
+      ['mer. 18', null, true],
+    ])
   })
 })

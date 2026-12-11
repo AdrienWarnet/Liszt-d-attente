@@ -1,34 +1,36 @@
-import {
-  addWeeks,
-  formatDayLabel,
-  formatDayShort,
-  formatWeekLabel,
-  formatWeekShort,
-  toDay,
-  weekDays,
-  weekStart as weekStartOf,
-} from './dates'
+import { toDay } from './dates'
 import { db } from './db'
 import { sumNullable } from './durations'
 import {
+  defaultCategory,
   groupShares,
   listCategories,
-  realByCategory,
   sectionCategoryId,
   type CategoryShare,
 } from './categories'
+import {
+  defaultGranularity,
+  periodColumns,
+  periodDays,
+  type Granularity,
+  type Period,
+  type PeriodColumn,
+} from './period'
 import { byTaskOrder, projectColorMap, type ProjectColor } from './projects'
-import { getCurrentSession, listRealEntries, listRealEntriesForTasks } from './sessions'
-import type { Day, DurationSec, Project, Section, Task, Timestamp, WeekStart } from './types'
-import { getWeekBudget } from './week'
+import {
+  getCurrentSession,
+  listRealEntries,
+  listRealEntriesForTasks,
+  type RealEntry,
+} from './sessions'
+import type { Category, Day, DurationSec, Project, Section, Task, Timestamp } from './types'
 
 // Bilan : tableau de bord calculé à la volée (R23, R25). Les écrans ne font qu'afficher.
+// Lot 27 : sur une période au choix (semaine, mois, trimestre, année, dates libres), avec un
+// filtre par catégorie de section qui s'applique au réel et au prévu, jamais au budget.
 
 const pct = (part: number | null, whole: number | null): number | null =>
   part === null || whole === null || whole === 0 ? null : Math.round((part / whole) * 100)
-
-const diff = (a: DurationSec | null, b: DurationSec | null) =>
-  a === null || b === null ? null : a - b
 
 /** Indice sélectionné par défaut : le repère (aujourd'hui, semaine courante), sinon la dernière colonne avec données. */
 export function defaultSelection(
@@ -40,303 +42,307 @@ export function defaultSelection(
   return 0
 }
 
-// ---------- Bilan hebdo (6.2) ----------
+const inColumn = (day: Day, c: { start: Day; end: Day }) => c.start <= day && day <= c.end
+const sumIn = <T extends { day: Day }>(
+  items: readonly T[],
+  c: { start: Day; end: Day },
+  value: (x: T) => DurationSec | null,
+) => sumNullable(items.filter((x) => inColumn(x.day, c)).map(value))
 
-export interface ReportDay {
-  day: Day
-  shortLabel: string
-  fullLabel: string
+/** Catégorie de chaque tâche (celle de sa section ; la 1re catégorie active si absente). */
+async function taskCategories(taskIds: readonly string[], categories: readonly Category[]) {
+  const tasks = new Map(
+    (await db.tasks.bulkGet([...new Set(taskIds)]))
+      .filter((t): t is Task => !!t)
+      .map((t) => [t.id, t]),
+  )
+  const sections = new Map(
+    (await db.sections.bulkGet([...new Set([...tasks.values()].map((t) => t.sectionId))]))
+      .filter((s): s is Section => !!s)
+      .map((s) => [s.id, s]),
+  )
+  const fallback = defaultCategory(categories)?.id ?? null
+  const categoryOf = (taskId: string) => {
+    const section = sections.get(tasks.get(taskId)?.sectionId ?? '')
+    return section ? sectionCategoryId(section, categories) : fallback
+  }
+  return { tasks, categoryOf }
+}
+
+// ---------- Bilan sur une période ----------
+
+export interface ReportColumn extends PeriodColumn {
   real: DurationSec | null
   budget: DurationSec | null
-  /** Réel − budget, `null` si l'un manque. */
-  gap: DurationSec | null
-  isToday: boolean
+  /** La colonne contient aujourd'hui. */
+  isCurrent: boolean
 }
 
-export interface ReportTask {
-  task: Task
-  section: Section
-  planned: DurationSec | null
-  real: DurationSec | null
-  archived: boolean
-}
-
-export interface ReportSection {
-  section: Section
-  real: DurationSec | null
-  /** Part du réel du projet, en %. */
-  sharePct: number | null
-  tasks: ReportTask[]
-}
-
-export interface ReportProject {
+export interface ReportProjectRow {
   project: Project
   color: ProjectColor
   deleted: boolean
-  planned: DurationSec | null
   real: DurationSec | null
-  /** Part du réel de la semaine, en %. */
+  planned: DurationSec | null
+  /** Part du réel de la période, en %. */
   sharePct: number | null
-  /** Réel / prévu du projet, en % ; `null` sans prévu. */
-  plannedPct: number | null
-  /** Réel − prévu. */
-  gap: DurationSec | null
-  /** Lot 26 : temps réel du projet par catégorie (seulement celles qui ont du temps). */
-  categories: CategoryShare[]
-  sections: ReportSection[]
-  taskCount: number
 }
 
-export interface WeeklyReport {
+export interface PeriodReport {
   isEmpty: boolean
-  /** Une session en cours compte dans cette semaine. */
+  /** Une session en cours compte dans cette période. */
   live: boolean
-  week: {
-    real: DurationSec | null
-    /** Lot 26 : temps réel de la semaine par catégorie. */
-    categories: CategoryShare[]
-    budget: DurationSec | null
-    plannedProjects: DurationSec | null
-    gap: DurationSec | null
-  }
-  days: ReportDay[]
-  defaultSelectedDay: number
-  projects: ReportProject[]
+  real: DurationSec | null
+  /** Budget de la période = somme des budgets du jour (jamais filtré par catégorie). */
+  budget: DurationSec | null
+  /** Temps réel par catégorie (seulement celles qui ont du temps). */
+  categories: CategoryShare[]
+  columns: ReportColumn[]
+  defaultSelected: number
+  projects: ReportProjectRow[]
 }
 
-export async function getWeeklyReport(weekStart: WeekStart, now: Timestamp): Promise<WeeklyReport> {
-  const days = weekDays(weekStart)
+/**
+ * Bilan d'une période. `hiddenCategoryIds` : catégories décochées dans le filtre (leur temps
+ * réel et prévu ne compte pas ; le budget reste entier).
+ */
+export async function getPeriodReport(
+  period: Period,
+  granularity: Granularity,
+  hiddenCategoryIds: readonly string[],
+  now: Timestamp,
+): Promise<PeriodReport> {
+  const days = periodDays(period)
   const todayDay = toDay(now)
-  const budget = await getWeekBudget(weekStart)
-  const entries = await listRealEntries(days, now)
-  const taskPlans = await db.taskDayPlans.where('day').anyOf(days).toArray()
+  const hidden = new Set(hiddenCategoryIds)
   const categories = await listCategories()
+  const allEntries = await listRealEntries(days, now)
+  const allPlans = await db.taskDayPlans.where('day').anyOf(days).toArray()
+  const budgets = await db.dailyBudgets.bulkGet(days)
+  const { tasks, categoryOf } = await taskCategories(
+    [...allEntries.map((e) => e.taskId), ...allPlans.map((p) => p.taskId)],
+    categories,
+  )
+  const shown = (taskId: string) => !hidden.has(categoryOf(taskId) ?? '')
+  const entries = allEntries.filter((e) => shown(e.taskId))
+  const plans = allPlans.filter((p) => shown(p.taskId))
+  const budgetDays = days.map((day, i) => ({ day, durationSec: budgets[i]?.durationSec ?? null }))
 
-  // Réel par jour et par tâche.
-  const realByDay = new Map<Day, DurationSec>()
-  const realByTask = new Map<string, DurationSec>()
-  for (const e of entries) {
-    realByDay.set(e.day, (realByDay.get(e.day) ?? 0) + e.durationSec)
-    realByTask.set(e.taskId, (realByTask.get(e.taskId) ?? 0) + e.durationSec)
-  }
-  const plannedByTask = new Map<string, DurationSec | null>()
-  for (const p of taskPlans) {
-    plannedByTask.set(p.taskId, sumNullable([plannedByTask.get(p.taskId) ?? null, p.durationSec]))
-  }
+  const columns: ReportColumn[] = periodColumns(period, granularity).map((c) => ({
+    ...c,
+    real: sumIn(entries, c, (e) => e.durationSec),
+    budget: sumIn(budgetDays, c, (b) => b.durationSec),
+    isCurrent: inColumn(todayDay, c),
+  }))
+  const real = sumNullable(entries.map((e) => e.durationSec))
 
-  const reportDays: ReportDay[] = days.map((day, i) => {
-    const real = realByDay.get(day) ?? null
-    const b = budget.days[i].durationSec
-    return {
-      day,
-      shortLabel: formatDayShort(day).replace('.', ''),
-      fullLabel: formatDayLabel(day),
-      real,
-      budget: b,
-      gap: diff(real, b),
-      isToday: day === todayDay,
-    }
-  })
-  const weekReal = sumNullable(reportDays.map((d) => d.real))
-
-  // Tâches concernées : du réel ou du prévu cette semaine (archivées, projets supprimés compris).
-  const taskIds = [...new Set([...realByTask.keys(), ...plannedByTask.keys()])]
-  const tasks = (await db.tasks.bulkGet(taskIds)).filter((t): t is Task => !!t)
-  const sections = new Map((await db.sections.toArray()).map((s) => [s.id, s]))
   const allProjects = await db.projects.toArray()
   const colors = projectColorMap(allProjects)
-
+  const projectOf = (taskId: string) => tasks.get(taskId)?.projectId
   const projects = allProjects
     .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
-    .map((project): ReportProject | null => {
-      const ownTasks = tasks.filter((t) => t.projectId === project.id).sort(byTaskOrder)
-      const ownSections = [...new Set(ownTasks.map((t) => t.sectionId))]
-        .map((id) => sections.get(id))
-        .filter((s): s is Section => !!s)
-        .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)
-      // Lot 24 : prévu du projet = somme des temps prévus de ses tâches sur la semaine.
-      const planned = sumNullable(ownTasks.map((t) => plannedByTask.get(t.id) ?? null))
-      if (ownSections.length === 0 && planned === null) return null
-
-      const reportSections = ownSections.map((section): ReportSection => {
-        const sectionTasks: ReportTask[] = ownTasks
-          .filter((t) => t.sectionId === section.id)
-          .map((task) => ({
-            task,
-            section,
-            planned: plannedByTask.get(task.id) ?? null,
-            real: realByTask.get(task.id) ?? null,
-            archived: task.status === 'archived',
-          }))
-        return {
-          section,
-          real: sumNullable(sectionTasks.map((t) => t.real)),
-          sharePct: null,
-          tasks: sectionTasks,
-        }
-      })
-      const real = sumNullable(reportSections.map((s) => s.real))
-      for (const s of reportSections) s.sharePct = pct(s.real, real)
+    .map((project): ReportProjectRow => {
+      const own = entries.filter((e) => projectOf(e.taskId) === project.id)
+      const ownReal = sumNullable(own.map((e) => e.durationSec))
       return {
         project,
         color: colors.get(project.id)!,
         deleted: project.deletedAt !== null,
-        planned,
-        real,
-        sharePct: pct(real, weekReal),
-        plannedPct: pct(real ?? 0, planned),
-        gap: diff(real, planned),
-        categories: groupShares(
-          reportSections.map((s) => ({
-            categoryId: sectionCategoryId(s.section, categories),
-            realSec: s.real,
-          })),
-          categories,
+        real: ownReal,
+        planned: sumNullable(
+          plans.filter((p) => projectOf(p.taskId) === project.id).map((p) => p.durationSec),
         ),
-        sections: reportSections,
-        taskCount: reportSections.reduce((n, s) => n + s.tasks.length, 0),
+        sharePct: pct(ownReal, real),
       }
     })
-    .filter((p): p is ReportProject => p !== null)
+    .filter((p) => p.real !== null || p.planned !== null)
 
+  const budget = sumNullable(budgetDays.map((b) => b.durationSec))
   const current = await getCurrentSession()
   return {
-    isEmpty: weekReal === null && budget.total === null && projects.length === 0,
+    isEmpty: real === null && budget === null && projects.length === 0,
     live: !!current && days.includes(current.day),
-    week: {
-      real: weekReal,
-      categories: await realByCategory(entries),
-      budget: budget.total,
-      plannedProjects: sumNullable(projects.map((p) => p.planned)),
-      gap: diff(weekReal, budget.total),
-    },
-    days: reportDays,
-    defaultSelectedDay: defaultSelection(
-      reportDays.map((d) => ({
-        highlight: d.isToday,
-        hasData: d.real !== null || d.budget !== null,
+    real,
+    budget,
+    categories: groupShares(
+      entries.map((e) => ({ categoryId: categoryOf(e.taskId), realSec: e.durationSec })),
+      categories,
+    ),
+    columns,
+    defaultSelected: defaultSelection(
+      columns.map((c) => ({
+        highlight: c.isCurrent,
+        hasData: c.real !== null || c.budget !== null,
       })),
     ),
     projects,
   }
 }
 
-// ---------- Bilan d'un projet (6.3) ----------
+// ---------- Bilan d'un projet sur une période ----------
 
-export interface ProjectReportWeek {
-  weekStart: WeekStart
-  shortLabel: string
-  fullLabel: string
-  planned: DurationSec | null
+export interface ProjectReportRow extends PeriodColumn {
   real: DurationSec | null
-  gap: DurationSec | null
+  planned: DurationSec | null
   isCurrent: boolean
+}
+
+export interface ProjectReportTask {
+  task: Task
+  real: DurationSec | null
+  archived: boolean
 }
 
 export interface ProjectReportSection {
   section: Section
+  /** Catégorie affichée à côté du nom, sauf la catégorie par défaut. */
+  categoryName: string | null
   real: DurationSec | null
+  /** Part du réel du projet sur la période, en %. */
+  sharePct: number | null
   progress: string | null
-  tasks: { task: Task; real: DurationSec | null; archived: boolean }[]
+  tasks: ProjectReportTask[]
 }
 
-export interface ProjectReport {
+export interface ProjectPeriodReport {
   project: Project
   color: ProjectColor
-  realTotal: DurationSec | null
-  weeksWorked: number
-  activeTaskCount: number
-  weeks: ProjectReportWeek[]
-  defaultSelectedWeek: number
+  /** Période réelle (pour « toute la vie du projet » : du premier jour utile à aujourd'hui). */
+  period: Period
+  /** Une ligne par jour, par semaine ou par mois. */
+  granularity: Granularity
+  real: DurationSec | null
+  planned: DurationSec | null
+  /** Part du projet dans le réel de toute la période (tous projets), en %. */
+  sharePct: number | null
+  rows: ProjectReportRow[]
+  /** Fin de période à venir sans rien de prévu : résumée en une phrase au lieu de lignes vides. */
+  upcoming: { start: Day; end: Day } | null
   sections: ProjectReportSection[]
 }
 
 /**
- * Bilan d'un projet sur toute sa durée (R24). Semaines : de la plus ancienne parmi date de
- * début, prévu et réel, jusqu'à la semaine suivant la semaine courante (lot 25 : le planning
- * des sections ne compte plus).
+ * Bilan d'un projet sur une période (lot 27). `period.kind === 'all'` : toute la vie du projet,
+ * de sa date de début (ou de son premier temps réel ou prévu) jusqu'à aujourd'hui, ou au
+ * dernier jour prévu s'il est plus tard. `granularity` absente : selon la période.
  */
-export async function getProjectReport(
+export async function getProjectPeriodReport(
   projectId: string,
+  requested: Period,
+  granularity: Granularity | null,
+  hiddenCategoryIds: readonly string[],
   now: Timestamp,
-): Promise<ProjectReport | null> {
+): Promise<ProjectPeriodReport | null> {
   const project = await db.projects.get(projectId)
   if (!project) return null
+  const todayDay = toDay(now)
+  const hidden = new Set(hiddenCategoryIds)
+  const categories = await listCategories()
+  const fallback = defaultCategory(categories)?.id ?? null
   const colors = projectColorMap(await db.projects.toArray())
   const sections = (await db.sections.where('projectId').equals(projectId).toArray()).sort(
     (a, b) => a.order - b.order || a.createdAt - b.createdAt,
   )
+  const sectionById = new Map(sections.map((s) => [s.id, s]))
   const tasks = (await db.tasks.where('projectId').equals(projectId).toArray()).sort(byTaskOrder)
-  const entries = await listRealEntriesForTasks(
-    tasks.map((t) => t.id),
-    now,
-  )
-  // Lot 24 : prévu par semaine = somme des temps prévus des tâches du projet, jour par jour.
-  const taskIds = new Set(tasks.map((t) => t.id))
-  const plannedByWeek = new Map<WeekStart, DurationSec | null>()
-  for (const p of await db.taskDayPlans.filter((x) => taskIds.has(x.taskId)).toArray()) {
-    const w = weekStartOf(p.day)
-    plannedByWeek.set(w, sumNullable([plannedByWeek.get(w) ?? null, p.durationSec]))
+  const categoryOfTask = (t: Task) => {
+    const s = sectionById.get(t.sectionId)
+    return s ? sectionCategoryId(s, categories) : fallback
   }
+  const shownTasks = tasks.filter((t) => !hidden.has(categoryOfTask(t) ?? ''))
+  const ids = new Set(shownTasks.map((t) => t.id))
+  const allEntries: RealEntry[] = await listRealEntriesForTasks([...ids], now)
+  const allPlans = await db.taskDayPlans.filter((p) => ids.has(p.taskId)).toArray()
+
+  let period = requested
+  if (requested.kind === 'all') {
+    const known = [
+      todayDay,
+      ...(project.startDate ? [project.startDate] : []),
+      ...allEntries.map((e) => e.day),
+      ...allPlans.map((p) => p.day),
+    ].sort()
+    period = {
+      kind: 'all',
+      start: known[0],
+      end: [todayDay, ...allPlans.map((p) => p.day)].sort().at(-1)!,
+    }
+  }
+  const inPeriod = (day: Day) => period.start <= day && day <= period.end
+  const entries = allEntries.filter((e) => inPeriod(e.day))
+  const plans = allPlans.filter((p) => inPeriod(p.day))
+  const real = sumNullable(entries.map((e) => e.durationSec))
+
+  const rowGranularity = granularity ?? defaultGranularity(period)
+  const rows: ProjectReportRow[] = periodColumns(period, rowGranularity).map((c) => ({
+    ...c,
+    real: sumIn(entries, c, (e) => e.durationSec),
+    planned: sumIn(plans, c, (p) => p.durationSec),
+    isCurrent: inColumn(todayDay, c),
+  }))
+  // Lignes à venir sans prévu, en fin de période : une seule phrase.
+  let cut = rows.length
+  while (cut > 0 && rows[cut - 1].start > todayDay && rows[cut - 1].planned === null) cut--
+  const upcoming = cut < rows.length ? { start: rows[cut].start, end: rows.at(-1)!.end } : null
+
+  // Part du projet dans tout le réel de la période (mêmes catégories).
+  const periodReal = await getPeriodRealTotal(period, hidden, categories, now)
 
   const realByTask = new Map<string, DurationSec>()
-  const realByWeek = new Map<WeekStart, DurationSec>()
-  for (const e of entries) {
-    realByTask.set(e.taskId, (realByTask.get(e.taskId) ?? 0) + e.durationSec)
-    const w = weekStartOf(e.day)
-    realByWeek.set(w, (realByWeek.get(w) ?? 0) + e.durationSec)
-  }
-
-  const currentWeek = weekStartOf(toDay(now))
-  const lastWeek = addWeeks(currentWeek, 1)
-  const first = [
-    currentWeek,
-    ...(project.startDate ? [weekStartOf(project.startDate)] : []),
-    ...plannedByWeek.keys(),
-    ...realByWeek.keys(),
-  ].sort()[0]
-  const weeks: ProjectReportWeek[] = []
-  for (let w = first; w <= lastWeek; w = addWeeks(w, 1)) {
-    const planned = plannedByWeek.get(w) ?? null
-    const real = realByWeek.get(w) ?? null
-    weeks.push({
-      weekStart: w,
-      shortLabel: formatWeekShort(w),
-      fullLabel: formatWeekLabel(w),
-      planned,
-      real,
-      gap: diff(real, planned),
-      isCurrent: w === currentWeek,
+  for (const e of entries) realByTask.set(e.taskId, (realByTask.get(e.taskId) ?? 0) + e.durationSec)
+  const reportSections = sections
+    .filter((s) => !hidden.has(sectionCategoryId(s, categories) ?? ''))
+    .map((section): ProjectReportSection => {
+      const sectionTasks = shownTasks
+        .filter((t) => t.sectionId === section.id && realByTask.has(t.id))
+        .map((task) => ({
+          task,
+          real: realByTask.get(task.id)!,
+          archived: task.status === 'archived',
+        }))
+      const sectionReal = sumNullable(sectionTasks.map((t) => t.real))
+      const categoryId = sectionCategoryId(section, categories)
+      return {
+        section,
+        categoryName:
+          categoryId && categoryId !== fallback
+            ? (categories.find((c) => c.id === categoryId)?.name ?? null)
+            : null,
+        real: sectionReal,
+        sharePct: pct(sectionReal, real),
+        progress: section.progress,
+        tasks: sectionTasks,
+      }
     })
-  }
+    .filter((s) => s.real !== null)
 
   return {
     project,
     color: colors.get(projectId)!,
-    realTotal: sumNullable(entries.map((e) => e.durationSec)),
-    weeksWorked: realByWeek.size,
-    activeTaskCount: tasks.filter((t) => t.status === 'active').length,
-    weeks,
-    defaultSelectedWeek: defaultSelection(
-      weeks.map((w) => ({
-        highlight: w.isCurrent,
-        hasData: w.real !== null || w.planned !== null,
-      })),
-    ),
-    sections: sections.map((section) => {
-      const sectionTasks = tasks
-        .filter((t) => t.sectionId === section.id)
-        .map((task) => ({
-          task,
-          real: realByTask.get(task.id) ?? null,
-          archived: task.status === 'archived',
-        }))
-      return {
-        section,
-        real: sumNullable(sectionTasks.map((t) => t.real)),
-        progress: section.progress,
-        tasks: sectionTasks,
-      }
-    }),
+    period,
+    granularity: rowGranularity,
+    real,
+    planned: sumNullable(plans.map((p) => p.durationSec)),
+    sharePct: pct(real, periodReal),
+    rows: rows.slice(0, cut),
+    upcoming,
+    sections: reportSections,
   }
+}
+
+/** Réel de tous les projets sur la période, sans les catégories masquées. */
+async function getPeriodRealTotal(
+  period: Period,
+  hidden: ReadonlySet<string>,
+  categories: readonly Category[],
+  now: Timestamp,
+): Promise<DurationSec | null> {
+  const entries = await listRealEntries(periodDays(period), now)
+  const { categoryOf } = await taskCategories(
+    entries.map((e) => e.taskId),
+    categories,
+  )
+  return sumNullable(
+    entries.filter((e) => !hidden.has(categoryOf(e.taskId) ?? '')).map((e) => e.durationSec),
+  )
 }
