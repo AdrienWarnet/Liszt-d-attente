@@ -53,6 +53,14 @@ export function MoreScreen() {
           </Link>
         </li>
         <li>
+          <Link to="/plus/objectifs" className={row}>
+            {labels.goals.moreRow}
+            <span className="text-muted">
+              <ChevronIcon />
+            </span>
+          </Link>
+        </li>
+        <li>
           <Link to="/sessions" className={row}>
             {labels.history.link}
             <span className="text-muted">

@@ -170,3 +170,20 @@ export interface Meta {
   key: string
   value: unknown
 }
+
+/**
+ * Lot 28 : objectif de temps par semaine, pour toute la musique (`key` = 'general') ou pour
+ * un projet (`key` = id du projet). Indicatif : jamais bloquant, jamais rouge.
+ */
+export type GoalKind = 'from' | 'week'
+export interface Goal {
+  key: string
+  /** Lundi de la semaine concernée. */
+  weekStart: WeekStart
+  /**
+   * 'from' : toutes les semaines à partir de `weekStart` (jusqu'au prochain 'from') ;
+   * 'week' : cette semaine seulement (0 = pas d'objectif cette semaine).
+   */
+  kind: GoalKind
+  durationSec: DurationSec | null
+}

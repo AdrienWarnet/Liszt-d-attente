@@ -533,6 +533,52 @@ export const labels = {
     checked: (n: number) => `${n} ${plural(n, 'cochée', 'cochées')}`,
   },
 
+  // Lot 28 : objectifs de temps par semaine (indicatifs, jamais rouges).
+  goals: {
+    moreRow: 'Objectifs',
+    title: 'Objectifs',
+    intro:
+      'Un repère de temps par semaine, du lundi au dimanche. Facultatif : laisse « — » si tu n’en veux pas.',
+    general: 'Toute ta musique',
+    byProject: 'Par projet, par semaine',
+    perWeek: 'par semaine',
+    of: (name: string) => `Objectif par semaine de ${name}`,
+    weekHint:
+      'Pour changer l’objectif d’une seule semaine (vacances, concert…), touche-le dans l’onglet Semaine.',
+    noProjects: 'Aucun projet en cours.',
+    weekRow: 'Objectif de la semaine',
+    setOne: 'Pas d’objectif · touche pour en fixer un',
+    none: 'Pas d’objectif',
+    noneThisWeek: 'Pas d’objectif cette semaine',
+    goal: (goal: string) => `Objectif ${goal}`,
+    reached: (real: string, goal: string) => `✓ Objectif atteint · ${real} sur ${goal}`,
+    onTrack: (real: string) => `réel ${real} · ton prévu y arrive`,
+    short: (real: string, missing: string) => `réel ${real} · il manque ${missing} au prévu`,
+    nothingPlanned: (real: string) => `réel ${real} · rien de prévu`,
+    missed: (real: string) => `réel ${real}`,
+    thisWeek: 'cette semaine',
+    edit: (name: string) => `Objectif de ${name}`,
+    sheetTitle: (name: string) => `Objectif · ${name}`,
+    allWeeks: 'Toutes les semaines',
+    allWeeksHint: 'À partir de cette semaine',
+    onlyThisWeek: 'Cette semaine seulement',
+    onlyHint: '— = comme d’habitude · 0:00 = pas d’objectif',
+    // Bilan
+    panel: 'Objectifs',
+    panelWeek: 'Ton temps réel face à tes objectifs de la semaine.',
+    panelWeeks: 'Une case par semaine : pleine quand l’objectif est atteint.',
+    perWeekShort: (goal: string) => `${goal} / sem.`,
+    count: (n: number, total: number, current: boolean) =>
+      `Atteint ${n} ${plural(n, 'semaine', 'semaines')} sur ${total}${current ? ' · celle-ci en cours' : ''}`,
+    weekReached: (real: string, goal: string) => `✓ Atteint · ${real} sur ${goal}`,
+    weekCurrent: (real: string, goal: string) => `En cours · ${real} sur ${goal}`,
+    weekMissed: (real: string, goal: string) => `${real} sur ${goal}`,
+    legendReached: 'Atteint',
+    legendMissed: 'Pas atteint',
+    legendCurrent: 'En cours',
+    dot: (week: string, state: string) => `Semaine du ${week} : ${state}`,
+  },
+
   report: {
     empty: 'Rien de prévu ni de travaillé sur cette période pour l’instant.',
     real: 'Réel',

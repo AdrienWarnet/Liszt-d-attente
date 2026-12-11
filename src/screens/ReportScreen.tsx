@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Bar } from '../components/Bar'
 import { FilterNote } from '../components/CategoryFilter'
@@ -13,7 +13,7 @@ import { useNow } from '../components/useNow'
 import { isCategoryActive } from '../data/categories'
 import { today } from '../data/dates'
 import { formatDuration } from '../data/durations'
-import { useCategories, usePeriodReport } from '../data/hooks'
+import { useCategories, useGoalsReport, usePeriodReport } from '../data/hooks'
 import type { Granularity } from '../data/period'
 import type { ProjectColor } from '../data/projects'
 import type { PeriodReport } from '../data/report'
@@ -26,6 +26,7 @@ import {
   writePeriodState,
   type PeriodState,
 } from './report/periodState'
+import { GoalsPanel } from './report/GoalsPanel'
 
 const colorVar = (color: ProjectColor) => ({ background: `var(--color-${color})` })
 const swatch = 'mr-1.5 inline-block size-2.5 shrink-0 rounded-[3px] align-[-1px]'
@@ -37,8 +38,10 @@ function Dashboard({
   granularity,
   onChange,
   onOpenProject,
+  goals,
 }: {
   report: PeriodReport
+  goals: ReactNode
   state: PeriodState
   granularity: Granularity
   onChange: (s: PeriodState) => void
@@ -114,6 +117,8 @@ function Dashboard({
         <p className={`${ui.fact} mt-1.5`}>{words.tapColumn}</p>
       </section>
 
+      {goals}
+
       <section className={ui.panel} aria-label={words.byProject}>
         <h3 className="text-[15px] font-bold">{words.byProject}</h3>
         {report.real ? (
@@ -184,6 +189,7 @@ export function ReportScreen() {
   const [hiddenAll, setHidden] = useHiddenCategories()
   const hidden = hiddenAll.filter((id) => categories.some((c) => c.id === id))
   const report = usePeriodReport(period, granularity, hidden, now)
+  const goals = useGoalsReport(period, now)
   const change = (s: PeriodState) => setParams(writePeriodState(s), { replace: true })
 
   return (
@@ -207,6 +213,7 @@ export function ReportScreen() {
           state={state}
           granularity={granularity}
           onChange={change}
+          goals={goals && <GoalsPanel rows={goals} single={state.kind === 'week'} />}
           onOpenProject={(id) =>
             navigate(
               `/projets/${id}/bilan?${new URLSearchParams({ ...writePeriodState(state), src: 'bilan' })}`,

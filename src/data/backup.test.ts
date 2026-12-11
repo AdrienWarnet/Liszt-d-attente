@@ -1,3 +1,4 @@
+import { setRecurringGoal } from './goals'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   backupFileName,
@@ -38,6 +39,7 @@ beforeEach(async () => {
 async function fill() {
   const p = await createProject({ name: 'Ballade', startDate: '2026-11-02' })
   const gone = await createProject({ name: 'Sonate' })
+  await setRecurringGoal(p.id, '2026-11-02', 3600) // lot 28
   const s = await createSection(p.id, 'Passages')
   const s2 = await createSection(gone.id, 'Mvt 2')
   await updateSection(s.id, { progress: 'Tempo 80' })
@@ -76,7 +78,7 @@ describe('export / import (7.1)', () => {
     await fill()
     const before = await snapshot()
     const file = JSON.parse(JSON.stringify(await exportData({ now: 1_800_000_000_000 })))
-    expect(file).toMatchObject({ app: 'piano', schemaVersion: 3, exportedAt: 1_800_000_000_000 })
+    expect(file).toMatchObject({ app: 'piano', schemaVersion: 4, exportedAt: 1_800_000_000_000 })
     expect(file.tables.feedbacks).toHaveLength(1)
     expect(file.tables.meta.some((r: { key: string }) => r.key === 'lastExportAt')).toBe(false)
     expect(file.tables.projects[0].endDate).toBeNull()
@@ -110,13 +112,13 @@ describe('export / import (7.1)', () => {
     const file = (await exportData()) as BackupFile
     expect(validateImport({ ...file, app: 'autre' })).toEqual({ ok: false, error: 'notBackup' })
     expect(validateImport('pas du json')).toEqual({ ok: false, error: 'notBackup' })
-    expect(validateImport({ ...file, schemaVersion: 4 })).toEqual({
+    expect(validateImport({ ...file, schemaVersion: 5 })).toEqual({
       ok: false,
       error: 'newerVersion',
     })
     const broken = { ...file, tables: { ...file.tables, tasks: [{ id: 'x' }] } }
     expect(validateImport(broken)).toEqual({ ok: false, error: 'invalid' })
-    await expect(importData({ ...file, schemaVersion: 4 })).rejects.toThrow()
+    await expect(importData({ ...file, schemaVersion: 5 })).rejects.toThrow()
     expect(await snapshot()).toEqual(before)
   })
 
