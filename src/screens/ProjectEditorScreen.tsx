@@ -274,12 +274,7 @@ export function ProjectEditorScreen() {
 
       {/* Lot 28 : objectif par semaine, à partir de cette semaine. */}
       <div className="mt-3.5 flex items-center justify-between gap-3">
-        <span>
-          <span className="block text-[13px] font-semibold text-muted">
-            {labels.goals.projectField}
-          </span>
-          <small className="text-xs text-muted">{labels.goals.allWeeksHint}</small>
-        </span>
+        <span className="text-[13px] font-semibold text-muted">{labels.goals.projectField}</span>
         <DurationInput
           value={form.goal}
           label={labels.goals.projectField}
