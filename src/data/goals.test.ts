@@ -4,14 +4,16 @@ import { db } from './db'
 import {
   GENERAL_GOAL,
   effectiveGoal,
-  getGoalSettings,
   getGoalsReport,
+  listGoals,
+  saveGoalSheet,
   setRecurringGoal,
   setWeekGoal,
   weekGoal,
 } from './goals'
 import { slidingPeriod } from './period'
-import { archiveProject, createProject, createSection, createTask, deleteProject } from './projects'
+import { loadProjectDraft, saveProjectDraft } from './projectEditor'
+import { createProject, createSection, createTask, deleteProject } from './projects'
 import { addManualEntry } from './sessions'
 import type { Goal } from './types'
 import { getWeekOverview, planTaskOnDay } from './week'
@@ -130,15 +132,39 @@ describe('Objectifs dans la Semaine et le Bilan (lot 28)', () => {
     expect(before.week.goal).toMatchObject({ goal: null, status: null })
   })
 
-  it('réglages : objectifs en vigueur cette semaine, projets archivés exclus', async () => {
-    const { ballade, liszt } = await setup()
-    await setRecurringGoal(ballade.id, '2026-11-02', 1 * H)
-    await setRecurringGoal(ballade.id, '2026-11-30', 3 * H) // plus tard : pas encore en vigueur
-    await archiveProject(liszt.id)
-    const s = await getGoalSettings(NOW)
-    expect(s.weekStart).toBe('2026-11-16')
-    expect(s.general).toBeNull()
-    expect(s.projects.map((p) => [p.project.name, p.goal])).toEqual([['Ballade', 1 * H]])
+  it('création et modification du projet : l’objectif vaut à partir de cette semaine', async () => {
+    const draft = { name: 'Nocturne', startDate: null, endDate: null, sections: [] }
+    // Création sans objectif : rien n'est écrit (pas de 0).
+    const sans = await saveProjectDraft({ ...draft, goal: null }, NOW)
+    expect(await listGoals()).toEqual([])
+    expect((await loadProjectDraft(sans, NOW))!.goal).toBeNull()
+
+    const id = await saveProjectDraft({ ...draft, goal: 2 * H }, NOW)
+    expect(await listGoals()).toEqual([from(id, '2026-11-16', 2 * H)])
+    expect((await loadProjectDraft(id, NOW))!.goal).toBe(2 * H)
+
+    // Objectif inchangé : un réglage futur n'est pas effacé.
+    await setRecurringGoal(id, '2026-11-30', 3 * H)
+    await saveProjectDraft({ ...(await loadProjectDraft(id, NOW))!, name: 'Nocturne op. 9' }, NOW)
+    expect(await listGoals()).toHaveLength(2)
+
+    // Changé : à partir de cette semaine, les semaines passées gardent le leur.
+    await db.goals.put(from(id, '2026-11-02', 1 * H))
+    await saveProjectDraft({ ...(await loadProjectDraft(id, NOW))!, goal: null }, NOW)
+    const rows = await listGoals()
+    expect(effectiveGoal(rows, id, '2026-11-09').goal).toBe(1 * H)
+    expect(effectiveGoal(rows, id, '2026-11-16').goal).toBeNull()
+    expect(effectiveGoal(rows, id, '2026-12-07').goal).toBeNull()
+  })
+
+  it('feuille d’objectif : seul ce qui a changé est enregistré', async () => {
+    await setRecurringGoal('p', '2026-11-30', 3 * H) // réglage futur
+    const before = effectiveGoal(await listGoals(), 'p', '2026-11-16')
+    await saveGoalSheet('p', '2026-11-16', before, null, 1800)
+    expect(await listGoals()).toEqual([
+      { key: 'p', weekStart: '2026-11-16', kind: 'week', durationSec: 1800 },
+      from('p', '2026-11-30', 3 * H),
+    ])
   })
 
   it('Bilan : une case par semaine avec objectif, semaine en cours à part, projet supprimé gardé', async () => {

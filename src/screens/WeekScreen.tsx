@@ -3,7 +3,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Bar } from '../components/Bar'
 import { DurationInput } from '../components/DurationInput'
 import { CategorySplit } from '../components/CategorySplit'
-import { ChevronIcon } from '../components/icons'
 import { Remaining } from '../components/Remaining'
 import { Screen } from '../components/Screen'
 import { ui } from '../components/ui'
@@ -11,15 +10,14 @@ import { useNow } from '../components/useNow'
 import { WeekNav } from '../components/WeekNav'
 import { addWeeks, formatDayLabel, formatDayShort, today, weekStart } from '../data/dates'
 import { formatDuration } from '../data/durations'
-import { GENERAL_GOAL, setRecurringGoal, setWeekGoal } from '../data/goals'
+import { GENERAL_GOAL, saveGoalSheet } from '../data/goals'
 import { periodTitle, slidingPeriod } from '../data/period'
 import { useWeekOverview } from '../data/hooks'
 import { formatRemaining, setDailyBudget, type WeekOverview } from '../data/week'
 import type { WeekStart } from '../data/types'
 import { labels } from '../labels'
 import { GoalSheet } from './goals/GoalSheet'
-import { GoalTag } from './goals/GoalTag'
-import { goalStatusText } from './goals/goalText'
+import { GoalRow } from './goals/GoalRow'
 import { PlannedByProject } from './week/PlannedByProject'
 
 function ProgressPanel({
@@ -30,7 +28,6 @@ function ProgressPanel({
   onEditGoal: () => void
 }) {
   const rest = formatRemaining(week.real, week.budget)
-  const goal = goalStatusText(week.goal, week.real, false)
   return (
     <div className={ui.panel}>
       <div className="flex items-center justify-between gap-3">
@@ -47,27 +44,13 @@ function ProgressPanel({
       </p>
       <CategorySplit shares={week.categories} />
       {/* Lot 28 : objectif de toute la musique ; le toucher ouvre son réglage. */}
-      <button
-        type="button"
-        onClick={onEditGoal}
-        aria-label={labels.goals.edit(labels.goals.general)}
-        className="mt-2.5 flex min-h-12 w-full items-center gap-2 border-t border-line pt-2.5 text-left"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold">
-            {labels.goals.weekRow}
-            {week.goal.override !== null && <GoalTag />}
-          </span>
-          <span
-            className={`block text-[13px] tabular-nums ${week.goal.status === 'reached' ? 'font-bold text-felt' : 'text-muted'}`}
-          >
-            {goal ?? labels.goals.setOne}
-          </span>
-        </span>
-        <span className="text-muted" aria-hidden="true">
-          <ChevronIcon />
-        </span>
-      </button>
+      <GoalRow
+        goal={week.goal}
+        real={week.real}
+        name={labels.goals.general}
+        onEdit={onEditGoal}
+        className="mt-2.5 border-t border-line pt-2.5"
+      />
     </div>
   )
 }
@@ -165,10 +148,8 @@ export function WeekScreen() {
           override={edited.goal.override}
           onClose={() => setEditing(null)}
           onSave={async (recurring, override) => {
-            const key = editing
             setEditing(null)
-            if (recurring !== edited.goal.recurring) await setRecurringGoal(key, ws, recurring)
-            if (override !== edited.goal.override) await setWeekGoal(key, ws, override)
+            await saveGoalSheet(editing, ws, edited.goal, recurring, override)
           }}
         />
       )}

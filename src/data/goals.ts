@@ -1,7 +1,7 @@
 import { addDays, addWeeks, toDay, weekDays, weekStart } from './dates'
 import { db } from './db'
 import type { Period } from './period'
-import { listProjects, projectColorMap, type ProjectColor } from './projects'
+import { projectColorMap, type ProjectColor } from './projects'
 import { listRealEntries } from './sessions'
 import type { DurationSec, Goal, Project, Timestamp, WeekStart } from './types'
 
@@ -109,26 +109,19 @@ export function weekGoal(
 
 export const listGoals = () => db.goals.toArray()
 
-/** Plus › Objectifs : objectifs « toutes les semaines » en vigueur cette semaine. */
-export interface GoalSettings {
-  weekStart: WeekStart
-  general: DurationSec | null
-  projects: { project: Project; color: ProjectColor; goal: DurationSec | null }[]
-}
-
-export async function getGoalSettings(now: Timestamp): Promise<GoalSettings> {
-  const ws = weekStart(toDay(now))
-  const rows = await listGoals()
-  const projects = (await listProjects()).filter((p) => !p.archived)
-  return {
-    weekStart: ws,
-    general: effectiveGoal(rows, GENERAL_GOAL, ws).recurring,
-    projects: projects.map(({ project, color }) => ({
-      project,
-      color,
-      goal: effectiveGoal(rows, project.id, ws).recurring,
-    })),
-  }
+/**
+ * Feuille d'objectif (Semaine, fiche du projet) : enregistre seulement ce qui a changé par
+ * rapport à `before` (objectif de la semaine `ws` à l'ouverture de la feuille).
+ */
+export async function saveGoalSheet(
+  key: string,
+  ws: WeekStart,
+  before: EffectiveGoal,
+  recurring: DurationSec | null,
+  override: DurationSec | null,
+): Promise<void> {
+  if (recurring !== before.recurring) await setRecurringGoal(key, ws, recurring)
+  if (override !== before.override) await setWeekGoal(key, ws, override)
 }
 
 // ---------- Bilan ----------

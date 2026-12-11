@@ -4,8 +4,11 @@ import { Screen } from '../components/Screen'
 import { Sheet } from '../components/Sheet'
 import { useToast } from '../components/Toast'
 import { ui } from '../components/ui'
-import { formatDayMonth } from '../data/dates'
-import { useProject, useSectionsWithTasks } from '../data/hooks'
+import { useNow } from '../components/useNow'
+import { formatDayMonth, toDay, weekStart } from '../data/dates'
+import { saveGoalSheet } from '../data/goals'
+import { useProject, useSectionsWithTasks, useWeekOverview } from '../data/hooks'
+import { periodTitle, slidingPeriod } from '../data/period'
 import {
   archiveProject,
   deleteProject,
@@ -15,6 +18,8 @@ import {
 } from '../data/projects'
 import type { Project } from '../data/types'
 import { labels } from '../labels'
+import { GoalRow } from './goals/GoalRow'
+import { GoalSheet } from './goals/GoalSheet'
 import { ArchivedTasks } from './projects/Archiving'
 import { SectionCard } from './projects/SectionCard'
 
@@ -38,6 +43,11 @@ export function ProjectDetailScreen() {
   const data = useProject(id)
   const sections = useSectionsWithTasks(id)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // Lot 28 : objectif du projet cette semaine (réglé ici ou à la création du projet).
+  const now = useNow(30_000)
+  const ws = weekStart(toDay(now))
+  const overview = useWeekOverview(ws, now)
+  const [editingGoal, setEditingGoal] = useState(false)
   const navigate = useNavigate()
   const toast = useToast()
 
@@ -55,6 +65,7 @@ export function ProjectDetailScreen() {
   const active = sections?.filter((d) => !isArchived(d.section))
   const archivedSections = sections?.filter((d) => isArchived(d.section)) ?? []
   const chip = `${ui.chip} inline-flex items-center`
+  const week = overview?.projects.find((p) => p.project.id === project.id)
   return (
     <Screen title={project.name} subtitle={projectSubtitle(project)} back="/projets">
       <div className="mt-1 mb-3.5 flex flex-wrap gap-2">
@@ -80,6 +91,30 @@ export function ProjectDetailScreen() {
           {labels.projects.delete}
         </button>
       </div>
+
+      {!archived && week && (
+        <div className={`${ui.card} mb-3.5`}>
+          <GoalRow
+            goal={week.goal}
+            real={week.real}
+            name={project.name}
+            onEdit={() => setEditingGoal(true)}
+          />
+        </div>
+      )}
+      {editingGoal && week && (
+        <GoalSheet
+          name={project.name}
+          weekTitle={periodTitle(slidingPeriod('week', ws))}
+          recurring={week.goal.recurring}
+          override={week.goal.override}
+          onClose={() => setEditingGoal(false)}
+          onSave={async (recurring, override) => {
+            setEditingGoal(false)
+            await saveGoalSheet(project.id, ws, week.goal, recurring, override)
+          }}
+        />
+      )}
 
       {archived && (
         <div className={`${ui.card} mb-3.5`}>

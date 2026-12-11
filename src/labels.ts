@@ -535,17 +535,9 @@ export const labels = {
 
   // Lot 28 : objectifs de temps par semaine (indicatifs, jamais rouges).
   goals: {
-    moreRow: 'Objectifs',
-    title: 'Objectifs',
-    intro:
-      'Un repère de temps par semaine, du lundi au dimanche. Facultatif : laisse « — » si tu n’en veux pas.',
     general: 'Toute ta musique',
-    byProject: 'Par projet, par semaine',
-    perWeek: 'par semaine',
-    of: (name: string) => `Objectif par semaine de ${name}`,
-    weekHint:
-      'Pour changer l’objectif d’une seule semaine (vacances, concert…), touche-le dans l’onglet Semaine.',
-    noProjects: 'Aucun projet en cours.',
+    // Création et modification d'un projet.
+    projectField: 'Objectif par semaine (facultatif)',
     weekRow: 'Objectif de la semaine',
     setOne: 'Pas d’objectif · touche pour en fixer un',
     none: 'Pas d’objectif',

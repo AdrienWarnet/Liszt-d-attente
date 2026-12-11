@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
@@ -146,5 +146,34 @@ describe('Archiver un projet ou une section (lot 14)', () => {
     )
     expect(await screen.findByRole('region', { name: 'Coda' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: labels.projects.archivedSections })).toBeNull()
+  })
+})
+
+describe('Objectif du projet dans sa fiche (lot 28)', () => {
+  it('sans objectif : « touche pour en fixer un » ; la feuille l’enregistre à partir de cette semaine', async () => {
+    const p = await createProject({ name: 'Ballade' })
+    renderApp(`/projets/${p.id}`)
+    const row = await screen.findByRole('button', { name: labels.goals.edit('Ballade') })
+    expect(row).toHaveTextContent(labels.goals.setOne)
+    await userEvent.click(row)
+    const box = within(screen.getByRole('dialog')).getByLabelText(labels.goals.allWeeks)
+    await userEvent.type(box, '300')
+    await userEvent.tab()
+    await userEvent.click(screen.getByRole('button', { name: labels.common.save }))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: labels.goals.edit('Ballade') })).toHaveTextContent(
+        '3:00 · réel — · rien de prévu',
+      ),
+    )
+    const goals = await db.goals.toArray()
+    expect(goals.map((g) => [g.key, g.kind, g.durationSec])).toEqual([[p.id, 'from', 3 * 3600]])
+  })
+
+  it('projet archivé : pas de ligne d’objectif', async () => {
+    const p = await createProject({ name: 'Ballade' })
+    await db.projects.update(p.id, { archivedAt: Date.now() })
+    renderApp(`/projets/${p.id}`)
+    await screen.findByText(labels.projects.archivedBanner)
+    expect(screen.queryByRole('button', { name: labels.goals.edit('Ballade') })).toBeNull()
   })
 })

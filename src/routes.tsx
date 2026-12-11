@@ -1,7 +1,6 @@
 import { Navigate, type RouteObject } from 'react-router'
 import { Layout } from './components/Layout'
 import { BackupScreen } from './screens/BackupScreen'
-import { GoalsScreen } from './screens/GoalsScreen'
 import { CategoriesScreen } from './screens/CategoriesScreen'
 import { DayScreen } from './screens/DayScreen'
 import { FeedbackScreen } from './screens/FeedbackScreen'
@@ -37,7 +36,6 @@ export const routes: RouteObject[] = [
       { path: 'plus/sauvegarde', element: <BackupScreen /> },
       { path: 'plus/retours', element: <FeedbackScreen /> },
       { path: 'plus/categories', element: <CategoriesScreen /> },
-      { path: 'plus/objectifs', element: <GoalsScreen /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

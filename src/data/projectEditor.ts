@@ -3,6 +3,8 @@ import { db } from './db'
 import { ValidationError } from './errors'
 import { ensureCategories, defaultCategory, sectionCategoryId } from './categories'
 import { pickColor, projectColorMap, type ProjectColor } from './colors'
+import { toDay, weekStart } from './dates'
+import { effectiveGoal, setRecurringGoal } from './goals'
 import { byTaskOrder, isArchived, purgeTask, taskHasTime } from './projects'
 import { listRealEntriesForTasks } from './sessions'
 import type { Day, DurationSec, Project, Section, Task, Timestamp } from './types'
@@ -43,6 +45,11 @@ export interface ProjectDraft {
   color?: ProjectColor
   /** Sections dans l'ordre voulu ; une section ou une tâche active absente sera supprimée. */
   sections: SectionDraft[]
+  /**
+   * Lot 28 : objectif « toutes les semaines » en vigueur cette semaine (`null` = aucun).
+   * Changé, il vaut à partir de cette semaine. Absent = on n'y touche pas.
+   */
+  goal?: DurationSec | null
 }
 
 /** Charge un projet existant dans le format de l'éditeur (tâches actives, sections non archivées). */
@@ -67,12 +74,18 @@ export async function loadProjectDraft(
   )) {
     realSec.set(e.taskId, (realSec.get(e.taskId) ?? 0) + e.durationSec)
   }
+  const goal = effectiveGoal(
+    await db.goals.where('key').equals(projectId).toArray(),
+    projectId,
+    weekStart(toDay(now)),
+  ).recurring
   return {
     id: project.id,
     name: project.name,
     startDate: project.startDate,
     endDate: project.endDate,
     color: projectColorMap(all).get(project.id),
+    goal,
     sections: sections.map((s) => ({
       id: s.id,
       name: s.name,
@@ -99,7 +112,10 @@ export async function loadProjectDraft(
  *   supprimées ; une section marquée `archive` est archivée (ses tâches restent telles quelles).
  * Renvoie l'identifiant du projet.
  */
-export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
+export async function saveProjectDraft(
+  draft: ProjectDraft,
+  now: Timestamp = Date.now(),
+): Promise<string> {
   const name = draft.name.trim()
   if (name === '') throw new ValidationError('nameRequired')
   const startDate = draft.startDate || null
@@ -128,6 +144,7 @@ export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
       db.manualEntries,
       db.taskDayPlans,
       db.sectionPlacements,
+      db.goals,
     ],
     async () => {
       // Projet.
@@ -178,7 +195,6 @@ export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
       }
 
       // Sections et tâches gardées ou nouvelles, dans l'ordre de l'éditeur.
-      const now = Date.now()
       const categories = await ensureCategories()
       const fallbackCategory = defaultCategory(categories)!.id
       for (const [order, s] of sections.entries()) {
@@ -230,6 +246,14 @@ export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
             })
           }
         }
+      }
+
+      // Lot 28 : un objectif changé vaut à partir de cette semaine (pas de rétroactivité).
+      if (draft.goal !== undefined) {
+        const ws = weekStart(toDay(now))
+        const rows = await db.goals.where('key').equals(project.id).toArray()
+        if (effectiveGoal(rows, project.id, ws).recurring !== draft.goal)
+          await setRecurringGoal(project.id, ws, draft.goal)
       }
       return project.id
     },

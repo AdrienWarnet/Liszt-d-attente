@@ -267,3 +267,33 @@ describe('Déplacer (lots 18, 23 et 26)', () => {
     expect(screen.getByText(labels.editor.sectionsHint)).toBeInTheDocument()
   })
 })
+
+describe('Objectif par semaine à la création (lot 28)', () => {
+  it('saisi à la création : enregistré avec le projet ; vide : rien', async () => {
+    renderApp('/projets/nouveau')
+    await userEvent.type(await screen.findByLabelText(labels.projects.name), 'Nocturne')
+    const goal = screen.getByLabelText(labels.goals.projectField)
+    expect(goal).toHaveValue('')
+    await userEvent.type(goal, '230')
+    await userEvent.tab()
+    expect(goal).toHaveValue('2:30')
+    await userEvent.click(save())
+    await vi.waitFor(async () => expect(await db.goals.count()).toBe(1))
+    const [row] = await db.goals.toArray()
+    expect(row).toMatchObject({ kind: 'from', durationSec: 2.5 * 3600 })
+    expect(row.key).toBe((await db.projects.toArray())[0].id)
+  })
+
+  it('modification : l’objectif en vigueur est prérempli', async () => {
+    const p = await createProject({ name: 'Ballade' })
+    renderApp(`/projets/${p.id}`)
+    await userEvent.click(await screen.findByRole('button', { name: labels.goals.edit('Ballade') }))
+    const box = within(screen.getByRole('dialog')).getByLabelText(labels.goals.allWeeks)
+    await userEvent.type(box, '100')
+    await userEvent.tab()
+    await userEvent.click(screen.getByRole('button', { name: labels.common.save }))
+    await vi.waitFor(async () => expect(await db.goals.count()).toBe(1))
+    await userEvent.click(screen.getByRole('link', { name: labels.projects.edit }))
+    expect(await screen.findByLabelText(labels.goals.projectField)).toHaveValue('1:00')
+  })
+})
