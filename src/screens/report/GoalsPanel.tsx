@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { ChevronIcon } from '../../components/icons'
 import { projectBg, ui } from '../../components/ui'
 import { formatDuration } from '../../data/durations'
 import type { GoalReportRow } from '../../data/goals'
@@ -8,56 +10,73 @@ const t = labels.goals
 const MAX_DOTS = 14
 
 /**
- * Bilan, lot 28 : objectifs de la période. Une case par semaine (pleine = atteint, pointillés
- * = semaine en cours), puis « Atteint 8 semaines sur 10 ». Sur une semaine, une phrase.
+ * Bilan, lot 28 : objectifs de la période, sous « Par projet », repliés (retour d'Adele : le
+ * panneau prenait trop de place). Replié : le compte des objectifs atteints. Déplié : une ligne
+ * par objectif ; sur une période, une case par semaine (pleine = atteint, pointillés = en cours).
  */
 export function GoalsPanel({ rows, single }: { rows: GoalReportRow[]; single: boolean }) {
+  const [open, setOpen] = useState(false)
   if (rows.length === 0) return null
   const dots = !single && Math.max(...rows.map((r) => r.weeks.length)) <= MAX_DOTS
+  const summary = single
+    ? t.summaryWeek(rows.filter((r) => r.weeks[r.weeks.length - 1].reached).length, rows.length)
+    : t.summaryWeeks(
+        rows.reduce((n, r) => n + r.reachedCount, 0),
+        rows.reduce((n, r) => n + r.countedWeeks, 0),
+      )
+
   return (
     <section className={ui.panel} aria-label={t.panel}>
-      <h3 className="text-[15px] font-bold">{t.panel}</h3>
-      <p className={ui.fact}>{single || !dots ? t.panelWeek : t.panelWeeks}</p>
-      <ul className="mt-1">
-        {rows.map((r) => {
-          const fill = r.color ? projectBg[r.color] : 'bg-felt'
-          const last = r.weeks[r.weeks.length - 1]
-          const ongoing = last.current && !last.reached
-          return (
-            <li
-              key={r.key}
-              className="border-t border-line py-2.5 first:border-t-0"
-              data-testid="goal-row"
-            >
-              <div className="flex items-center gap-2">
-                <i className={`size-2.5 shrink-0 rounded-[3px] ${fill}`} aria-hidden="true" />
-                <b className="min-w-0 flex-1 truncate font-semibold">
-                  {r.project ? r.project.name : t.general}
-                  {r.deleted && (
-                    <span className="font-normal text-muted"> {labels.day.deleted}</span>
-                  )}
-                </b>
-                <span className="text-[13px] text-muted tabular-nums">
-                  {t.perWeekShort(formatDuration(r.goal))}
-                </span>
-              </div>
-              {single ? (
-                <p
-                  className={`mt-0.5 ml-[18px] text-[13px] tabular-nums ${last.reached ? 'font-bold text-felt' : ''}`}
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="-my-2 flex min-h-11 w-full items-center gap-2 text-left"
+      >
+        <h3 className="flex-1 text-[15px] font-bold">{t.panel}</h3>
+        <span className="text-[13px] text-muted tabular-nums">{summary}</span>
+        <span
+          className={`text-muted transition-transform ${open ? '-rotate-90' : 'rotate-90'}`}
+          aria-hidden="true"
+        >
+          <ChevronIcon />
+        </span>
+      </button>
+      {open && (
+        <>
+          <ul className="mt-2">
+            {rows.map((r) => {
+              const fill = r.color ? projectBg[r.color] : 'bg-felt'
+              const last = r.weeks[r.weeks.length - 1]
+              const reached = single && last.reached
+              return (
+                <li
+                  key={r.key}
+                  className="border-t border-line py-1.5 first:border-t-0"
+                  data-testid="goal-row"
                 >
-                  {(last.reached ? t.weekReached : last.current ? t.weekCurrent : t.weekMissed)(
-                    formatDuration(last.real),
-                    formatDuration(last.goal),
-                  )}
-                </p>
-              ) : (
-                <>
+                  <div className="flex min-h-7 items-center gap-2 text-sm">
+                    <i className={`size-2.5 shrink-0 rounded-[3px] ${fill}`} aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate font-semibold">
+                      {r.project ? r.project.name : t.general}
+                      {r.deleted && (
+                        <span className="font-normal text-muted"> {labels.day.deleted}</span>
+                      )}
+                    </span>
+                    <span
+                      className={`whitespace-nowrap tabular-nums ${reached ? 'font-bold text-felt' : 'text-muted'}`}
+                    >
+                      {single
+                        ? t.weekShort(formatDuration(last.real), formatDuration(last.goal), reached)
+                        : t.weeksShort(r.reachedCount, r.countedWeeks)}
+                    </span>
+                  </div>
                   {dots && (
-                    <div className="mt-1.5 ml-[18px] flex flex-wrap gap-[5px]" aria-hidden="true">
+                    <div className="mb-0.5 ml-[18px] flex flex-wrap gap-1" aria-hidden="true">
                       {r.weeks.map((w) => (
                         <i
                           key={w.weekStart}
-                          className={`size-4 rounded-[4px] border-2 ${
+                          className={`size-3 rounded-[3px] border-[1.5px] ${
                             w.reached
                               ? `border-transparent ${fill}`
                               : w.current
@@ -68,30 +87,27 @@ export function GoalsPanel({ rows, single }: { rows: GoalReportRow[]; single: bo
                       ))}
                     </div>
                   )}
-                  <p className="mt-0.5 ml-[18px] text-[13px] tabular-nums">
-                    {t.count(r.reachedCount, r.countedWeeks, ongoing)}
-                  </p>
-                </>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-      {dots && (
-        <div className="mt-2 flex flex-wrap gap-3.5 text-xs text-muted" aria-hidden="true">
-          <span>
-            <i className="mr-1.5 inline-block size-3 rounded-[3px] bg-felt align-[-2px]" />
-            {t.legendReached}
-          </span>
-          <span>
-            <i className="mr-1.5 inline-block size-3 rounded-[3px] border-2 border-line align-[-2px]" />
-            {t.legendMissed}
-          </span>
-          <span>
-            <i className="mr-1.5 inline-block size-3 rounded-[3px] border-2 border-dashed border-muted align-[-2px]" />
-            {t.legendCurrent}
-          </span>
-        </div>
+                </li>
+              )
+            })}
+          </ul>
+          {dots && (
+            <div className="mt-1.5 flex flex-wrap gap-3.5 text-xs text-muted" aria-hidden="true">
+              <span>
+                <i className="mr-1.5 inline-block size-3 rounded-[3px] bg-felt align-[-2px]" />
+                {t.legendReached}
+              </span>
+              <span>
+                <i className="mr-1.5 inline-block size-3 rounded-[3px] border-[1.5px] border-line align-[-2px]" />
+                {t.legendMissed}
+              </span>
+              <span>
+                <i className="mr-1.5 inline-block size-3 rounded-[3px] border-[1.5px] border-dashed border-muted align-[-2px]" />
+                {t.legendCurrent}
+              </span>
+            </div>
+          )}
+        </>
       )}
     </section>
   )

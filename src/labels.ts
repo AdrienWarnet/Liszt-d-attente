@@ -557,18 +557,16 @@ export const labels = {
     onlyHint: '— = comme d’habitude · 0:00 = pas d’objectif',
     // Bilan
     panel: 'Objectifs',
-    panelWeek: 'Ton temps réel face à tes objectifs de la semaine.',
-    panelWeeks: 'Une case par semaine : pleine quand l’objectif est atteint.',
-    perWeekShort: (goal: string) => `${goal} / sem.`,
-    count: (n: number, total: number, current: boolean) =>
-      `Atteint ${n} ${plural(n, 'semaine', 'semaines')} sur ${total}${current ? ' · celle-ci en cours' : ''}`,
-    weekReached: (real: string, goal: string) => `✓ Atteint · ${real} sur ${goal}`,
-    weekCurrent: (real: string, goal: string) => `En cours · ${real} sur ${goal}`,
-    weekMissed: (real: string, goal: string) => `${real} sur ${goal}`,
+    summaryWeek: (n: number, total: number) =>
+      `${n} sur ${total} ${plural(n, 'atteint', 'atteints')}`,
+    summaryWeeks: (n: number, total: number) =>
+      `${n} ${plural(n, 'semaine', 'semaines')} sur ${total} ${plural(n, 'atteinte', 'atteintes')}`,
+    weekShort: (real: string, goal: string, reached: boolean) =>
+      `${reached ? '✓ ' : ''}${real} / ${goal}`,
+    weeksShort: (n: number, total: number) => `${n} / ${total} sem.`,
     legendReached: 'Atteint',
     legendMissed: 'Pas atteint',
     legendCurrent: 'En cours',
-    dot: (week: string, state: string) => `Semaine du ${week} : ${state}`,
   },
 
   report: {

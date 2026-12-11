@@ -117,8 +117,6 @@ function Dashboard({
         <p className={`${ui.fact} mt-1.5`}>{words.tapColumn}</p>
       </section>
 
-      {goals}
-
       <section className={ui.panel} aria-label={words.byProject}>
         <h3 className="text-[15px] font-bold">{words.byProject}</h3>
         {report.real ? (
@@ -171,6 +169,9 @@ function Dashboard({
         </ul>
         {report.projects.length > 0 && <p className={ui.fact}>{words.tapProject}</p>}
       </section>
+
+      {/* Lot 28 : objectifs sous « Par projet », repliés. */}
+      {goals}
     </>
   )
 }
