@@ -1,5 +1,7 @@
 import { Dexie, type EntityTable, type Table } from 'dexie'
+import { defaultCategories, migrateToCategories } from './migrations'
 import type {
+  Category,
   DailyBudget,
   Feedback,
   ManualEntry,
@@ -31,6 +33,7 @@ export class PianoDB extends Dexie {
   sectionPlacements!: EntityTable<SectionPlacement, 'id'>
   meta!: EntityTable<Meta, 'key'>
   feedbacks!: EntityTable<Feedback, 'id'>
+  categories!: EntityTable<Category, 'id'>
 
   constructor(name: string = DB_NAME) {
     super(name)
@@ -50,6 +53,24 @@ export class PianoDB extends Dexie {
     })
     // Lot 20 : retours d'Adele (nouvelle table, les données existantes ne bougent pas).
     this.version(2).stores({ feedbacks: 'id, createdAt' })
+    // Lot 26 : catégories (Piano et Table au départ) ; sections « table » → Table, les autres
+    // → Piano ; chaque projet reçoit sa couleur (doublons entre projets en cours corrigés).
+    this.version(3)
+      .stores({ categories: 'id' })
+      .upgrade(async (tx) => {
+        const migrated = migrateToCategories(
+          {
+            projects: await tx.table<Project>('projects').toArray(),
+            sections: await tx.table<Section>('sections').toArray(),
+          },
+          Date.now(),
+        )
+        await tx.table('categories').bulkAdd(migrated.categories)
+        await tx.table('sections').bulkPut(migrated.sections)
+        await tx.table('projects').bulkPut(migrated.projects)
+      })
+    // Base neuve : les deux catégories de départ.
+    this.on('populate', (tx) => tx.table('categories').bulkAdd(defaultCategories(Date.now())))
   }
 }
 

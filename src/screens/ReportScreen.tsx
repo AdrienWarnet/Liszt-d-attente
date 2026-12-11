@@ -10,10 +10,15 @@ import { WeekNav } from '../components/WeekNav'
 import { addWeeks, today, weekStart } from '../data/dates'
 import { formatDuration } from '../data/durations'
 import { useWeeklyReport } from '../data/hooks'
+import { CategorySplit } from '../components/CategorySplit'
+import type { CategoryShare } from '../data/categories'
 import type { ProjectColor } from '../data/projects'
 import type { ReportProject, WeeklyReport } from '../data/report'
 import { formatGap } from '../data/week'
 import { labels } from '../labels'
+
+/** Lot 26 : catégories autres que celle par défaut (ex. Piano), pour « dont Écrit 0:15 ». */
+const otherCategories = (shares: readonly CategoryShare[]) => shares.filter((c) => !c.isDefault)
 
 const colorVar = (color: ProjectColor) => ({ background: `var(--color-${color})` })
 const swatch = 'mr-1.5 inline-block size-2.5 rounded-[3px] align-[-1px]'
@@ -47,7 +52,13 @@ function ProjectCard({ p }: { p: ReportProject }) {
         {p.planned !== null
           ? words.plannedPct(p.plannedPct ?? 0) + (gap ? ` · ${gap}` : '')
           : words.noProjectPlan}
-        {p.realTable !== null && ` · ${labels.kind.tableShare(formatDuration(p.realTable))}`}
+        {otherCategories(p.categories).length > 0 &&
+          ` · ${labels.categories.share(
+            otherCategories(p.categories).map((c) => ({
+              name: c.name,
+              duration: formatDuration(c.realSec),
+            })),
+          )}`}
       </p>
 
       <details>
@@ -133,14 +144,7 @@ function Dashboard({ report }: { report: WeeklyReport }) {
         ]}
       />
       <Bar value={report.week.real} reference={report.week.budget} beyondIsGood />
-      {report.week.realTable !== null && (
-        <p className={`${ui.fact} mt-1.5`} data-testid="report-table">
-          {labels.kind.split(
-            formatDuration((report.week.real ?? 0) - report.week.realTable),
-            formatDuration(report.week.realTable),
-          )}
-        </p>
-      )}
+      <CategorySplit shares={report.week.categories} className={`${ui.fact} mt-1.5 block`} />
       {/* Lot 11 : budget et réalisé seulement, sans phrase d'écart. */}
       {(report.week.budget === null || report.live) && (
         <p className={`${ui.fact} mt-1.5`}>

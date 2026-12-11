@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { listCategories } from '../data/categories'
 import { db } from '../data/db'
 import { createProject, createSection, createTask, listSectionsWithTasks } from '../data/projects'
 import { addManualEntry } from '../data/sessions'
@@ -187,20 +188,44 @@ describe('Archiver une section dans l’éditeur (lot 14)', () => {
   })
 })
 
-describe('Piano ou table dans l’éditeur (lot 16)', () => {
-  it('« Table » sur une section puis Enregistrer : la section passe sur table', async () => {
+describe('Catégorie et couleur dans l’éditeur (lot 26)', () => {
+  it('« Table » sur une section puis Enregistrer : la section passe dans Table', async () => {
     const p = await createProject({ name: 'Ballade' })
     const s = await createSection(p.id, 'Analyse')
     await createTask(s.id, 'Harmonies')
+    const [piano, table] = await listCategories()
     renderApp(`/projets/${p.id}/modifier`)
-    const group = await screen.findByRole('group', { name: labels.kind.chooseLabel('Analyse') })
-    expect(within(group).getByRole('button', { name: labels.kind.piano })).toHaveAttribute(
+    const group = await screen.findByRole('group', {
+      name: labels.categories.chooseLabel('Analyse'),
+    })
+    expect(await within(group).findByRole('button', { name: 'Piano' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    await userEvent.click(within(group).getByRole('button', { name: labels.kind.table }))
+    expect((await db.sections.get(s.id))?.categoryId).toBe(piano.id)
+    await userEvent.click(within(group).getByRole('button', { name: 'Table' }))
     await userEvent.click(save())
-    await vi.waitFor(async () => expect((await db.sections.get(s.id))?.kind).toBe('table'))
+    await vi.waitFor(async () => expect((await db.sections.get(s.id))?.categoryId).toBe(table.id))
+  })
+
+  it('couleur proposée = la moins utilisée ; une autre couleur choisie est enregistrée', async () => {
+    await createProject({ name: 'Ballade' }) // c0
+    const p = await createProject({ name: 'Déchiffrage' }) // c1
+    expect(p.color).toBe('c1')
+    renderApp(`/projets/${p.id}/modifier`)
+    const group = await screen.findByRole('radiogroup', { name: labels.colors.label })
+    expect(within(group).getByRole('radio', { name: 'orange' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    // Le bleu est déjà pris par Ballade : le chiffre l'indique.
+    const blue = within(group).getByRole('radio', {
+      name: labels.colors.option(labels.colors.names.c0, 1),
+    })
+    await userEvent.click(within(group).getByRole('radio', { name: 'olive' }))
+    expect(blue).toHaveAttribute('aria-checked', 'false')
+    await userEvent.click(save())
+    await vi.waitFor(async () => expect((await db.projects.get(p.id))?.color).toBe('c7'))
   })
 })
 

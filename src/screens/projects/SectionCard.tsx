@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { ui } from '../../components/ui'
-import { createTask, sectionKind, updateSection, type SectionWithTasks } from '../../data/projects'
+import { defaultCategory } from '../../data/categories'
+import { useCategories } from '../../data/hooks'
+import { createTask, updateSection, type SectionWithTasks } from '../../data/projects'
 import type { Section } from '../../data/types'
 import { labels } from '../../labels'
 
@@ -62,12 +64,19 @@ export function AddTaskInput({ section }: { section: Section }) {
 /** Carte d'une section dans le détail projet : consultation, avancement, tâches archivées. */
 export function SectionCard({ data, footer }: { data: SectionWithTasks; footer?: ReactNode }) {
   const { section, activeTasks } = data
+  // Lot 26 : étiquette de catégorie, sauf pour la catégorie par défaut (ex. Piano).
+  const categories = useCategories()
+  const category =
+    categories && section.categoryId !== undefined
+      ? categories.find((c) => c.id === section.categoryId)
+      : undefined
+  const showCategory = category && category.id !== defaultCategory(categories!)?.id
   return (
     <section className={ui.card} aria-label={section.name}>
       <strong>{section.name}</strong>
-      {sectionKind(section) === 'table' && (
+      {showCategory && (
         <span className="ml-1.5 rounded-full bg-felt-soft px-[7px] py-0.5 text-[11px] font-bold text-felt">
-          {labels.kind.tableTag}
+          {category.name}
         </span>
       )}
       <ProgressField section={section} placeholder={labels.projects.progressPlaceholder} />

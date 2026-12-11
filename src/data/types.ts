@@ -19,6 +19,39 @@ export interface Project {
    * Projets, réactivable ; son temps reste compté. Absent des données d'avant le lot 13 = non archivé.
    */
   archivedAt?: Timestamp | null
+  /**
+   * Lot 26 : couleur choisie (`c0` … `c11`). Absente des données d'avant le lot 26 :
+   * attribuée à la mise à jour de la base ou à la restauration d'une ancienne sauvegarde.
+   */
+  color?: ProjectColor
+  createdAt: Timestamp
+}
+
+/** Lot 26 : 12 couleurs de projet (tokens `c0` … `c11`). */
+export const PROJECT_COLORS = [
+  'c0',
+  'c1',
+  'c2',
+  'c3',
+  'c4',
+  'c5',
+  'c6',
+  'c7',
+  'c8',
+  'c9',
+  'c10',
+  'c11',
+] as const
+export type ProjectColor = (typeof PROJECT_COLORS)[number]
+
+/** Lot 26 : catégorie de travail d'une section (Piano, Table, Violon…), gérée dans Plus. */
+export interface Category {
+  id: string
+  name: string
+  /** Rang dans la liste ; la première catégorie active sert pour une nouvelle section. */
+  order: number
+  /** Archivage : la catégorie sort des choix, les sections gardent la leur. */
+  archivedAt: Timestamp | null
   createdAt: Timestamp
 }
 
@@ -30,12 +63,18 @@ export interface Section {
   order: number
   /** Archivage (lot 13), comme pour un projet. Absent = non archivée. */
   archivedAt?: Timestamp | null
-  /** Lot 16 : travail au piano ou sur table (analyse…). Absent = piano. */
-  kind?: SectionKind
+  /**
+   * Lot 26 : catégorie de la section. Absente = première catégorie active (ne devrait plus
+   * arriver après la mise à jour de la base).
+   */
+  categoryId?: string
+  /** Lot 16, remplacé par `categoryId` au lot 26 : lu seulement pour migrer les anciennes données. */
+  kind?: LegacySectionKind
   createdAt: Timestamp
 }
 
-export type SectionKind = 'piano' | 'table'
+/** Lot 16 : piano ou table (avant les catégories du lot 26). */
+export type LegacySectionKind = 'piano' | 'table'
 
 export type TaskStatus = 'active' | 'archived'
 

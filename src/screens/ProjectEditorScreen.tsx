@@ -5,10 +5,13 @@ import { Screen } from '../components/Screen'
 import { Sheet } from '../components/Sheet'
 import { useToast } from '../components/Toast'
 import { ui } from '../components/ui'
+import { defaultCategory, isCategoryActive } from '../data/categories'
+import { colorUsage, PROJECT_COLORS, pickColor, type ProjectColor } from '../data/colors'
 import { isValidationError, type ValidationCode } from '../data/errors'
+import { useAllProjects, useCategories } from '../data/hooks'
 import { loadProjectDraft, saveProjectDraft, type ProjectDraft } from '../data/projectEditor'
-import type { SectionKind } from '../data/types'
 import { labels } from '../labels'
+import { ColorPicker } from './projects/ColorPicker'
 import { ReorderList } from './projects/ReorderList'
 
 // Brouillon de l'écran : rien n'est écrit en base avant « Enregistrer ».
@@ -26,14 +29,16 @@ interface SectionRow {
   removed: boolean
   /** Lot 14 : section existante à archiver à l'enregistrement. */
   archive?: boolean
-  /** Lot 16 : piano (par défaut) ou table. */
-  kind: SectionKind
+  /** Lot 26 : catégorie ; `null` = la catégorie par défaut (la première active). */
+  categoryId: string | null
   tasks: TaskRow[]
 }
 interface Form {
   name: string
   startDate: string
   endDate: string
+  /** Lot 26 : `null` = couleur automatique (la moins utilisée par les projets en cours). */
+  color: ProjectColor | null
   sections: SectionRow[]
 }
 
@@ -44,7 +49,7 @@ const newSection = (): SectionRow => ({
   key: key(),
   name: '',
   removed: false,
-  kind: 'piano',
+  categoryId: null,
   tasks: [newTask()],
 })
 
@@ -53,12 +58,13 @@ function fromDraft(d: ProjectDraft): Form {
     name: d.name,
     startDate: d.startDate ?? '',
     endDate: d.endDate ?? '',
+    color: d.color ?? null,
     sections: d.sections.map((s) => ({
       key: key(),
       id: s.id,
       name: s.name,
       removed: false,
-      kind: s.kind ?? 'piano',
+      categoryId: s.categoryId ?? null,
       tasks: s.tasks.map((t) => ({
         key: key(),
         id: t.id,
@@ -76,13 +82,14 @@ function toDraft(form: Form, id?: string): ProjectDraft {
     name: form.name,
     startDate: form.startDate || null,
     endDate: form.endDate || null,
+    color: form.color ?? undefined,
     sections: form.sections
       .filter((s) => !s.removed)
       .map((s) => ({
         id: s.id,
         name: s.name,
         archive: s.archive,
-        kind: s.kind,
+        categoryId: s.categoryId ?? undefined,
         tasks: s.tasks
           .filter((t) => !t.removed)
           .map((t) => ({ id: t.id, label: t.label, archive: t.archive })),
@@ -90,7 +97,13 @@ function toDraft(form: Form, id?: string): ProjectDraft {
   }
 }
 
-const NEW_FORM: Form = { name: '', startDate: '', endDate: '', sections: [newSection()] }
+const NEW_FORM: Form = {
+  name: '',
+  startDate: '',
+  endDate: '',
+  color: null,
+  sections: [newSection()],
+}
 
 const smallAction = 'min-h-11 shrink-0 rounded-lg px-2 text-xs font-semibold text-muted'
 
@@ -108,6 +121,8 @@ export function ProjectEditorScreen() {
   const [focusKey, setFocusKey] = useState<string | null>(null)
   const [reordering, setReordering] = useState(false)
   const inputs = useRef(new Map<string, HTMLInputElement>())
+  const categories = useCategories()
+  const allProjects = useAllProjects()
 
   useEffect(() => {
     if (!id) return
@@ -129,6 +144,11 @@ export function ProjectEditorScreen() {
   }, [focusKey, form])
 
   if (!form) return <Screen title={labels.editor.editTitle} back="/projets" />
+
+  // Lot 26 : couleur affichée (choisie, sinon proposée) et couleurs déjà prises.
+  const usage = allProjects ? colorUsage(allProjects, id) : undefined
+  const shownColor = form.color ?? (allProjects ? pickColor(allProjects, id) : PROJECT_COLORS[0])
+  const fallbackCategory = categories ? defaultCategory(categories)?.id : undefined
 
   const dirty = JSON.stringify(form) !== initialJson
   const leave = () => {
@@ -238,6 +258,12 @@ export function ProjectEditorScreen() {
       </div>
       {fieldError('endBeforeStart')}
 
+      <ColorPicker
+        value={shownColor}
+        usage={usage}
+        onChange={(color) => update((f) => ({ ...f, color }))}
+      />
+
       <div className="flex items-end justify-between gap-2">
         <p className={ui.label}>{labels.editor.sections}</p>
         <button
@@ -320,25 +346,30 @@ export function ProjectEditorScreen() {
                   </button>
                 </div>
 
-                {/* Lot 16 : travail au piano ou sur table, pour toutes les tâches de la section. */}
+                {/* Lot 26 : catégorie de la section (une archivée reste proposée si c'est la sienne). */}
                 <div
                   role="group"
-                  aria-label={labels.kind.chooseLabel(s.name)}
-                  className="mt-2 flex gap-1.5"
+                  aria-label={labels.categories.chooseLabel(s.name)}
+                  className="mt-2 flex flex-wrap gap-1.5"
                 >
-                  {(['piano', 'table'] as const).map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      aria-pressed={s.kind === k}
-                      className={`min-h-11 rounded-full px-4 text-sm font-semibold ${
-                        s.kind === k ? 'bg-felt text-screen' : 'border border-line text-muted'
-                      }`}
-                      onClick={() => updateSection(s.key, (x) => ({ ...x, kind: k }))}
-                    >
-                      {labels.kind[k]}
-                    </button>
-                  ))}
+                  {(categories ?? [])
+                    .filter((c) => isCategoryActive(c) || c.id === s.categoryId)
+                    .map((c) => {
+                      const on = (s.categoryId ?? fallbackCategory) === c.id
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          aria-pressed={on}
+                          className={`min-h-11 rounded-full px-4 text-sm font-semibold ${
+                            on ? 'bg-felt text-screen' : 'border border-line text-muted'
+                          }`}
+                          onClick={() => updateSection(s.key, (x) => ({ ...x, categoryId: c.id }))}
+                        >
+                          {c.name}
+                        </button>
+                      )
+                    })}
                 </div>
 
                 <ul className="mt-1">

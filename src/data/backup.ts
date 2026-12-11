@@ -1,6 +1,7 @@
 import { db } from './db'
 import { toDay } from './dates'
-import type { Timestamp } from './types'
+import { migrateToCategories } from './migrations'
+import type { Category, Project, Section, Timestamp } from './types'
 import { labels } from '../labels'
 
 // Sauvegarde (7.1) : export complet et import sûr de toute la base.
@@ -24,10 +25,11 @@ const REQUIRED: Record<string, string[]> = {
   sectionPlacements: ['id', 'sectionId', 'weekStart', 'kind'],
   meta: ['key', 'value'],
   feedbacks: ['id', 'text', 'screen', 'kind', 'createdAt', 'sentAt'],
+  categories: ['id', 'name', 'order', 'archivedAt', 'createdAt'],
 }
 const TABLES = Object.keys(REQUIRED)
 /** Tables ajoutées après la v1 : absentes des anciennes sauvegardes = vides. */
-const ADDED_LATER = new Set(['feedbacks'])
+const ADDED_LATER = new Set(['feedbacks', 'categories'])
 
 export interface BackupFile {
   app: typeof BACKUP_APP
@@ -114,11 +116,34 @@ export async function importData(json: unknown): Promise<void> {
   const check = validateImport(json)
   if (!check.ok) throw new Error(check.error)
   const file = json as BackupFile
+  const tables = upgradeTables(file)
   await db.transaction('rw', db.tables, async () => {
     for (const name of TABLES) await db.table(name).clear()
-    for (const name of TABLES) await db.table(name).bulkAdd(file.tables[name] ?? [])
+    for (const name of TABLES) await db.table(name).bulkAdd(tables[name] ?? [])
     await markExported(file.exportedAt)
   })
+}
+
+/**
+ * Lot 26 : une sauvegarde d'avant les catégories (version < 3) est mise à jour comme la
+ * base : catégories Piano et Table, sections rangées, couleurs de projet fixées.
+ */
+function upgradeTables(file: BackupFile): BackupFile['tables'] {
+  if (file.schemaVersion >= 3) return file.tables
+  const migrated = migrateToCategories(
+    {
+      projects: (file.tables.projects ?? []) as unknown as Project[],
+      sections: (file.tables.sections ?? []) as unknown as Section[],
+      categories: (file.tables.categories ?? []) as unknown as Category[],
+    },
+    file.exportedAt,
+  )
+  return {
+    ...file.tables,
+    projects: migrated.projects as unknown as Record<string, unknown>[],
+    sections: migrated.sections as unknown as Record<string, unknown>[],
+    categories: migrated.categories as unknown as Record<string, unknown>[],
+  }
 }
 
 /** Nom du fichier : `liszt-d-attente-sauvegarde-AAAA-MM-JJ.json` (lot 4). */

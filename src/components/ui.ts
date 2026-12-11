@@ -19,7 +19,7 @@ export const ui = {
   iconButton: 'grid size-11 shrink-0 place-items-center rounded-full text-muted',
 } as const
 
-/** Classe de fond Tailwind pour une couleur de projet (`c0` … `c5`). */
+/** Classe de fond Tailwind pour une couleur de projet (`c0` … `c11`). */
 export const projectBg = {
   c0: 'bg-c0',
   c1: 'bg-c1',
@@ -27,4 +27,10 @@ export const projectBg = {
   c3: 'bg-c3',
   c4: 'bg-c4',
   c5: 'bg-c5',
+  c6: 'bg-c6',
+  c7: 'bg-c7',
+  c8: 'bg-c8',
+  c9: 'bg-c9',
+  c10: 'bg-c10',
+  c11: 'bg-c11',
 } as const

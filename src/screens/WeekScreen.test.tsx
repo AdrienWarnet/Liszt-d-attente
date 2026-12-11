@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { listCategories, renameCategory } from '../data/categories'
 import { db } from '../data/db'
 import { createProject, createSection, createTask } from '../data/projects'
 import { addManualEntry } from '../data/sessions'
@@ -198,24 +199,26 @@ describe('Reste sur le budget (lot 9)', () => {
   })
 })
 
-describe('Piano ou table (lot 16)', () => {
-  it('Avancement : « piano 0:30 · table 0:20 » ; rien sans temps table ; pas sur la vue Jour', async () => {
+describe('Catégories (lot 26)', () => {
+  it('Avancement : « Piano 0:30 · Écrit 0:20 » ; rien avec une seule catégorie ; pas sur la vue Jour', async () => {
     const p = await createProject({ name: 'Ballade' })
     const page = await createSection(p.id, 'Page 1')
     const analyse = await createSection(p.id, 'Analyse')
     const a = await createTask(page.id, 'm. 1-8')
     const b = await createTask(analyse.id, 'Harmonies')
+    const [, table] = await listCategories()
+    await renameCategory(table.id, 'Écrit')
     await addManualEntry(a.id, '2026-11-09', 1800)
     const router = renderApp('/semaine')
     await screen.findByText('Semaine du 9 nov.')
-    expect(screen.queryByTestId('kind-split')).toBeNull()
+    expect(screen.queryByTestId('category-split')).toBeNull()
 
-    await db.sections.update(analyse.id, { kind: 'table' })
+    await db.sections.update(analyse.id, { categoryId: table.id })
     await addManualEntry(b.id, '2026-11-09', 1200)
-    expect(await screen.findByTestId('kind-split')).toHaveTextContent('piano 0:30 · table 0:20')
+    expect(await screen.findByTestId('category-split')).toHaveTextContent('Piano 0:30 · Écrit 0:20')
 
     await router.navigate('/semaine/jour/2026-11-09')
     await screen.findByTestId('day-real')
-    expect(screen.queryByTestId('kind-split')).toBeNull()
+    expect(screen.queryByTestId('category-split')).toBeNull()
   })
 })

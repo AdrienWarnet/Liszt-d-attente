@@ -2,7 +2,7 @@
 
 /*
  * Tokens du proto (docs/design/proto-piano.html), clair puis sombre.
- * c3 à c5 : couleurs de projet ajoutées par le PO.
+ * c3 à c5 : couleurs de projet ajoutées par le PO ; c6 à c11 : lot 26 (12 couleurs).
  */
 @theme {
   --color-screen: #fbfcfb;
@@ -23,6 +23,12 @@
   --color-c3: #7d5bd0;
   --color-c4: #c48a1c;
   --color-c5: #c94f9a;
+  --color-c6: #0e97a8;
+  --color-c7: #7d9a22;
+  --color-c8: #8d5b3a;
+  --color-c9: #2f4b8c;
+  --color-c10: #b39ae6;
+  --color-c11: #4cb0e6;
 
   --font-sans: 'Manrope', system-ui, sans-serif;
   --font-serif: 'Instrument Serif', Georgia, serif;
@@ -47,6 +53,12 @@
     --color-c3: #9277e0;
     --color-c4: #d39b2e;
     --color-c5: #d865aa;
+    --color-c6: #1ba9ba;
+    --color-c7: #93b02f;
+    --color-c8: #a67a5a;
+    --color-c9: #5560a8;
+    --color-c10: #bda8f0;
+    --color-c11: #62c2f2;
     color-scheme: dark;
   }
 }
@@ -68,6 +80,12 @@
   --color-c3: #9277e0;
   --color-c4: #d39b2e;
   --color-c5: #d865aa;
+  --color-c6: #1ba9ba;
+  --color-c7: #93b02f;
+  --color-c8: #a67a5a;
+  --color-c9: #5560a8;
+  --color-c10: #bda8f0;
+  --color-c11: #62c2f2;
   color-scheme: dark;
 }
 

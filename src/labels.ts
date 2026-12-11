@@ -304,13 +304,61 @@ export const labels = {
   },
 
   // Lot 16 : travail au piano ou sur table (analyse de partition…), par section.
-  kind: {
-    piano: 'Piano',
-    table: 'Table',
-    chooseLabel: (section: string) => `Type de travail de ${section || 'la section'}`,
-    split: (piano: string, table: string) => `piano ${piano} · table ${table}`,
-    tableShare: (table: string) => `dont table ${table}`,
-    tableTag: 'sur table',
+  // Lot 26 : catégories de travail des sections (remplacent piano / table du lot 16).
+  categories: {
+    /** Catégories créées à la mise à jour : Piano (par défaut) puis Table. */
+    defaults: ['Piano', 'Table'],
+    moreRow: 'Catégories',
+    title: 'Catégories',
+    intro: 'Chaque section a une catégorie. La première sert pour une nouvelle section.',
+    sectionCount: (n: number) =>
+      n === 0 ? 'aucune section' : `${n} ${plural(n, 'section', 'sections')}`,
+    add: '+ Ajouter une catégorie',
+    addTitle: 'Nouvelle catégorie',
+    editTitle: 'Catégorie',
+    name: 'Nom',
+    namePlaceholder: 'Ex. Violon',
+    archive: 'Archiver cette catégorie',
+    archiveHint: 'Archiver ne change rien au temps passé ; les sections gardent leur catégorie.',
+    lastCategory: 'Garde au moins une catégorie active.',
+    archivedTitle: 'Catégories archivées',
+    reactivate: 'Réactiver',
+    reactivateLabel: (name: string) => `Réactiver ${name}`,
+    added: 'Catégorie ajoutée',
+    saved: 'Catégorie enregistrée',
+    archived: 'Catégorie archivée',
+    reactivated: 'Catégorie réactivée',
+    chooseLabel: (section: string) => `Catégorie de ${section || 'la section'}`,
+    /** « Piano 2:50 · Écrit 0:15 ». */
+    split: (parts: { name: string; duration: string }[]) =>
+      parts.map((p) => `${p.name} ${p.duration}`).join(' · '),
+    /** Bilan d'un projet : « dont Écrit 0:15, Violon 0:30 ». */
+    share: (parts: { name: string; duration: string }[]) =>
+      `dont ${parts.map((p) => `${p.name} ${p.duration}`).join(', ')}`,
+  },
+
+  // Lot 26 : couleur d'un projet, choisie dans « Modifier le projet ».
+  colors: {
+    label: 'Couleur',
+    hint: 'Le chiffre : nombre d’autres projets en cours qui ont déjà cette couleur.',
+    names: {
+      c0: 'bleu',
+      c1: 'orange',
+      c2: 'vert',
+      c3: 'violet',
+      c4: 'ocre',
+      c5: 'rose',
+      c6: 'bleu canard',
+      c7: 'olive',
+      c8: 'brun',
+      c9: 'marine',
+      c10: 'lavande',
+      c11: 'bleu ciel',
+    },
+    option: (name: string, used: number) =>
+      used === 0
+        ? name
+        : `${name}, déjà prise par ${used} ${plural(used, 'autre projet', 'autres projets')}`,
   },
 
   // Lot 15 : « Mot du jour », un message à chaque ouverture de l'accueil.
@@ -571,6 +619,7 @@ export const labels = {
   },
   errors: {
     nameRequired: 'Donne un nom au projet.',
+    categoryNameRequired: 'Donne un nom à la catégorie.',
     endBeforeStart: 'La date de fin doit être après la date de début.',
   },
 } as const

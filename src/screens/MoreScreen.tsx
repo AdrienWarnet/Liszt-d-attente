@@ -5,7 +5,8 @@ import { ChevronIcon } from '../components/icons'
 import { Screen } from '../components/Screen'
 import { useNow } from '../components/useNow'
 import { lastExportText, needsBackupReminder } from '../data/backup'
-import { useLastExportAt } from '../data/hooks'
+import { useCategories, useLastExportAt } from '../data/hooks'
+import { isCategoryActive } from '../data/categories'
 import { labels } from '../labels'
 import { ThemePicker } from './more/ThemePicker'
 
@@ -15,6 +16,7 @@ export function MoreScreen() {
   const lastAt = useLastExportAt()
   const now = useNow(60_000)
   const [video, setVideo] = useState(false)
+  const categories = useCategories()
   return (
     <Screen title={labels.tabs.more}>
       <ul>
@@ -32,6 +34,20 @@ export function MoreScreen() {
             </span>
             <span className="flex items-center gap-1 font-normal text-muted">
               {lastAt !== undefined && lastExportText(lastAt, now)}
+              <ChevronIcon />
+            </span>
+          </Link>
+        </li>
+        <li>
+          <Link to="/plus/categories" className={row}>
+            {labels.categories.moreRow}
+            <span className="flex min-w-0 items-center gap-1 pl-3 font-normal text-muted">
+              <span className="truncate">
+                {categories
+                  ?.filter(isCategoryActive)
+                  .map((c) => c.name)
+                  .join(', ')}
+              </span>
               <ChevronIcon />
             </span>
           </Link>

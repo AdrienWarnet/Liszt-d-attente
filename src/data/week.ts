@@ -1,13 +1,8 @@
 import { toDay, weekDays } from './dates'
 import { db } from './db'
 import { formatDuration, sumNullable } from './durations'
-import {
-  byTaskOrder,
-  isTaskAvailable,
-  listProjects,
-  tableRealSec,
-  type ProjectColor,
-} from './projects'
+import { realByCategory, type CategoryShare } from './categories'
+import { byTaskOrder, isTaskAvailable, listProjects, type ProjectColor } from './projects'
 import {
   groupByProject,
   listRealEntries,
@@ -181,7 +176,12 @@ export interface WeekProjectRow {
 }
 
 export interface WeekOverview {
-  week: { budget: DurationSec | null; real: DurationSec | null; realTable: DurationSec | null }
+  week: {
+    budget: DurationSec | null
+    real: DurationSec | null
+    /** Lot 26 : temps réel par catégorie (seulement celles qui ont du temps). */
+    categories: CategoryShare[]
+  }
   days: WeekDayRow[]
   projects: WeekProjectRow[]
   plannedTotal: DurationSec | null
@@ -248,7 +248,7 @@ export async function getWeekOverview(weekStart: WeekStart, now: Timestamp): Pro
     week: {
       budget: budget.total,
       real: sumNullable(dayRows.map((d) => d.real)),
-      realTable: await tableRealSec(await listRealEntries(days, now)),
+      categories: await realByCategory(await listRealEntries(days, now)),
     },
     days: dayRows,
     projects,

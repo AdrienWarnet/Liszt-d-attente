@@ -1,8 +1,10 @@
 import { monotonicNow } from './clock'
 import { db } from './db'
 import { ValidationError } from './errors'
-import { byTaskOrder, isArchived, purgeTask, sectionKind, taskHasTime } from './projects'
-import type { Day, Project, Section, SectionKind, Task } from './types'
+import { ensureCategories, defaultCategory, sectionCategoryId } from './categories'
+import { pickColor, projectColorMap, type ProjectColor } from './colors'
+import { byTaskOrder, isArchived, purgeTask, taskHasTime } from './projects'
+import type { Day, Project, Section, Task } from './types'
 
 // Écran d'édition du projet (lot 5) : tout est enregistré d'un bloc, en une transaction.
 // Si une règle bloque (nom vide, temps enregistré…), rien n'est modifié.
@@ -22,8 +24,8 @@ export interface SectionDraft {
   tasks: TaskDraft[]
   /** Section existante à archiver à l'enregistrement (lot 14). */
   archive?: boolean
-  /** Lot 16 : piano (par défaut) ou table. */
-  kind?: SectionKind
+  /** Lot 26 : catégorie (absente = la première catégorie active, ex. Piano). */
+  categoryId?: string
 }
 
 export interface ProjectDraft {
@@ -32,14 +34,18 @@ export interface ProjectDraft {
   name: string
   startDate: Day | null
   endDate: Day | null
+  /** Lot 26 : couleur choisie (absente = la moins utilisée par les projets en cours). */
+  color?: ProjectColor
   /** Sections dans l'ordre voulu ; une section ou une tâche active absente sera supprimée. */
   sections: SectionDraft[]
 }
 
 /** Charge un projet existant dans le format de l'éditeur (tâches actives, sections non archivées). */
 export async function loadProjectDraft(projectId: string): Promise<ProjectDraft | null> {
-  const project = await db.projects.get(projectId)
+  const all = await db.projects.toArray()
+  const project = all.find((p) => p.id === projectId)
   if (!project || project.deletedAt !== null) return null
+  const categories = await db.categories.toArray()
   const sections = (await db.sections.where('projectId').equals(projectId).toArray())
     .filter((s) => !isArchived(s))
     .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)
@@ -51,10 +57,11 @@ export async function loadProjectDraft(projectId: string): Promise<ProjectDraft 
     name: project.name,
     startDate: project.startDate,
     endDate: project.endDate,
+    color: projectColorMap(all).get(project.id),
     sections: sections.map((s) => ({
       id: s.id,
       name: s.name,
-      kind: sectionKind(s),
+      categoryId: sectionCategoryId(s, categories) ?? undefined,
       tasks: tasks.filter((t) => t.sectionId === s.id).map((t) => ({ id: t.id, label: t.label })),
     })),
   }
@@ -93,6 +100,7 @@ export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
     'rw',
     [
       db.projects,
+      db.categories,
       db.sections,
       db.tasks,
       db.sessionTasks,
@@ -104,10 +112,12 @@ export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
     async () => {
       // Projet.
       let project: Project
+      const allProjects = await db.projects.toArray()
       if (draft.id) {
-        const current = await db.projects.get(draft.id)
+        const current = allProjects.find((p) => p.id === draft.id)
         if (!current || current.deletedAt !== null) throw new ValidationError('notFound')
-        project = { ...current, name, startDate, endDate }
+        const color = draft.color ?? projectColorMap(allProjects).get(current.id)
+        project = { ...current, name, startDate, endDate, color }
         await db.projects.put(project)
       } else {
         project = {
@@ -116,6 +126,7 @@ export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
           startDate,
           endDate,
           deletedAt: null,
+          color: draft.color ?? pickColor(allProjects),
           createdAt: monotonicNow(),
         }
         await db.projects.add(project)
@@ -148,6 +159,8 @@ export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
 
       // Sections et tâches gardées ou nouvelles, dans l'ordre de l'éditeur.
       const now = Date.now()
+      const categories = await ensureCategories()
+      const fallbackCategory = defaultCategory(categories)!.id
       for (const [order, s] of sections.entries()) {
         let section: Section
         const current = s.id ? existingSections.find((x) => x.id === s.id) : undefined
@@ -156,7 +169,7 @@ export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
             ...current,
             name: s.name,
             order,
-            kind: s.kind ?? sectionKind(current),
+            categoryId: s.categoryId ?? current.categoryId ?? fallbackCategory,
             ...(s.archive ? { archivedAt: now } : {}),
           }
           await db.sections.put(section)
@@ -167,7 +180,7 @@ export async function saveProjectDraft(draft: ProjectDraft): Promise<string> {
             name: s.name,
             progress: null,
             order,
-            kind: s.kind ?? 'piano',
+            categoryId: s.categoryId ?? fallbackCategory,
             createdAt: monotonicNow(),
           }
           await db.sections.add(section)

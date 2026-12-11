@@ -11,6 +11,7 @@ export type ValidationCode =
   | 'durationInvalid'
   | 'hasTime'
   | 'sectionNameRequired'
+  | 'lastCategory'
 
 export class ValidationError extends Error {
   readonly code: ValidationCode

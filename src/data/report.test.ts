@@ -38,7 +38,7 @@ describe('bilan hebdo (6.2)', () => {
     expect(r.isEmpty).toBe(true)
     expect(r.week).toEqual({
       real: null,
-      realTable: null,
+      categories: [],
       budget: null,
       plannedProjects: null,
       gap: null,
@@ -64,7 +64,7 @@ describe('bilan hebdo (6.2)', () => {
     expect(r.isEmpty).toBe(false)
     expect(r.week).toEqual({
       real: 4 * H,
-      realTable: null,
+      categories: [expect.objectContaining({ name: 'Piano', realSec: 4 * H, isDefault: true })],
       budget: 2.5 * H,
       plannedProjects: 4 * H,
       gap: 1.5 * H,
