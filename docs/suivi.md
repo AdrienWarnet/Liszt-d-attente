@@ -116,12 +116,12 @@ Ordre conseillé (révisé le 07/11/2026) : epic 1, puis 2.1 → lot 1 → 2.2 �
 | Démo et usage réel par Adele | Fait (retours des 08/11 et 27/11, lots 6 à 19) |
 | H3, H4, libellés provisoires | Fait (03/12/2026) |
 | Première sauvegarde faite par Adele | Fait |
-| Fichier de sauvegarde rangé hors du téléphone | À faire |
-| Restauration testée (import sur un autre appareil, pas celui d'Adele) | À faire |
+| Fichier de sauvegarde rangé hors du téléphone | Fait (11/12/2026, par mail) |
+| Restauration testée (import sur un autre appareil, pas celui d'Adele) | Fait (11/12/2026, par Adele sur son téléphone : 8 projets, 95 tâches, 45 sessions, données conformes) |
 | Aucun secret ni donnée personnelle dans le repo ; `docs/` à jour | Fait (vérifié le 03/12/2026) |
 | README testé par une autre personne | Abandonné (PO, 03/12/2026 : seul développeur) |
 | Bilan validé avec Adele (6.1 : H1, H2) | À faire |
-| Planning des sections : revoir ou abandonner | En attente (PO + Adele) |
+| Planning des sections : revoir ou abandonner | Abandonné (lot 25) |
 
 ## Hypothèses à vérifier
 | # | Hypothèse | Quand | Résultat |
