@@ -340,7 +340,11 @@ export const labels = {
   // Lot 26 : couleur d'un projet, choisie dans « Modifier le projet ».
   colors: {
     label: 'Couleur',
-    hint: 'Le chiffre : nombre d’autres projets en cours qui ont déjà cette couleur.',
+    change: 'Changer',
+    sheetTitle: 'Couleur du projet',
+    choose: 'Choisir',
+    /** Sous une couleur déjà utilisée par un autre projet en cours. */
+    taken: 'déjà prise',
     names: {
       c0: 'bleu',
       c1: 'orange',

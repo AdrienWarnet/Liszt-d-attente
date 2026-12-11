@@ -1,10 +1,14 @@
+import { useState } from 'react'
+import { Sheet } from '../../components/Sheet'
 import { projectBg, ui } from '../../components/ui'
 import { PROJECT_COLORS, type ProjectColor } from '../../data/colors'
 import { labels } from '../../labels'
 
+const t = labels.colors
+
 /**
- * Lot 26 : choix de la couleur d'un projet (12 pastilles). Le petit chiffre = nombre
- * d'autres projets en cours qui ont déjà cette couleur.
+ * Lot 26 : couleur d'un projet. Un seul champ (pastille + nom, choisie automatiquement) ;
+ * « Changer » ouvre une feuille avec les 12 couleurs, celles déjà prises sont signalées.
  */
 export function ColorPicker({
   value,
@@ -15,45 +19,80 @@ export function ColorPicker({
   usage: Map<ProjectColor, number> | undefined
   onChange: (color: ProjectColor) => void
 }) {
+  const [open, setOpen] = useState(false)
+  const [picked, setPicked] = useState<ProjectColor>(value)
+
   return (
     <>
       <p id="project-color" className={ui.label}>
-        {labels.colors.label}
+        {t.label}
       </p>
-      <div
-        role="radiogroup"
-        aria-labelledby="project-color"
-        className="grid grid-cols-6 justify-items-center gap-y-2"
+      <button
+        type="button"
+        aria-labelledby="project-color project-color-value"
+        className={`${ui.input} flex min-h-11 items-center gap-2.5 text-left`}
+        onClick={() => {
+          setPicked(value)
+          setOpen(true)
+        }}
       >
-        {PROJECT_COLORS.map((c) => {
-          const used = usage?.get(c) ?? 0
-          const on = c === value
-          return (
-            <button
-              key={c}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              aria-label={labels.colors.option(labels.colors.names[c], used)}
-              className={`relative grid size-11 place-items-center rounded-full ${
-                on ? 'ring-2 ring-ink ring-offset-2 ring-offset-screen' : ''
-              }`}
-              onClick={() => onChange(c)}
-            >
-              <i className={`block size-[30px] rounded-full ${projectBg[c]}`} aria-hidden="true" />
-              {used > 0 && (
-                <b
-                  className="absolute -top-0.5 -right-0.5 min-w-[18px] rounded-full border border-line bg-screen px-1 text-[11px] leading-4 font-semibold text-muted tabular-nums"
+        <i className={`size-5 shrink-0 rounded-full ${projectBg[value]}`} aria-hidden="true" />
+        <span id="project-color-value" className="flex-1 first-letter:uppercase">
+          {t.names[value]}
+        </span>
+        <span className="text-sm font-semibold text-felt">{t.change}</span>
+      </button>
+
+      <Sheet
+        open={open}
+        title={t.sheetTitle}
+        onClose={() => setOpen(false)}
+        confirmLabel={t.choose}
+        onConfirm={() => {
+          onChange(picked)
+          setOpen(false)
+        }}
+      >
+        <div
+          role="radiogroup"
+          aria-label={t.sheetTitle}
+          className="grid grid-cols-4 gap-x-1 gap-y-3"
+        >
+          {PROJECT_COLORS.map((c) => {
+            const used = usage?.get(c) ?? 0
+            const on = c === picked
+            return (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                aria-label={t.option(t.names[c], used)}
+                className="flex min-h-11 flex-col items-center gap-1 rounded-xl py-1"
+                onClick={() => setPicked(c)}
+              >
+                <i
+                  className={`block size-9 rounded-full ${projectBg[c]} ${
+                    on ? 'ring-2 ring-ink ring-offset-2 ring-offset-screen' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+                <span
+                  className={`text-xs leading-tight ${on ? 'font-bold text-ink' : 'text-muted'}`}
                   aria-hidden="true"
                 >
-                  {used}
-                </b>
-              )}
-            </button>
-          )
-        })}
-      </div>
-      <p className={ui.fact}>{labels.colors.hint}</p>
+                  {t.names[c]}
+                </span>
+                {used > 0 && (
+                  <span className="text-[11px] leading-none text-muted" aria-hidden="true">
+                    {t.taken}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+      </Sheet>
     </>
   )
 }

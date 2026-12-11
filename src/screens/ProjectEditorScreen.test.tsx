@@ -208,22 +208,26 @@ describe('Catégorie et couleur dans l’éditeur (lot 26)', () => {
     await vi.waitFor(async () => expect((await db.sections.get(s.id))?.categoryId).toBe(table.id))
   })
 
-  it('couleur proposée = la moins utilisée ; une autre couleur choisie est enregistrée', async () => {
+  it('couleur proposée = la moins utilisée ; « Changer » ouvre les 12 couleurs, le choix est enregistré', async () => {
     await createProject({ name: 'Ballade' }) // c0
     const p = await createProject({ name: 'Déchiffrage' }) // c1
     expect(p.color).toBe('c1')
     renderApp(`/projets/${p.id}/modifier`)
-    const group = await screen.findByRole('radiogroup', { name: labels.colors.label })
+    const field = await screen.findByRole('button', { name: /Couleur\s*orange/ })
+    await userEvent.click(field)
+    const group = within(screen.getByRole('dialog')).getByRole('radiogroup')
+    expect(within(group).getAllByRole('radio')).toHaveLength(12)
     expect(within(group).getByRole('radio', { name: 'orange' })).toHaveAttribute(
       'aria-checked',
       'true',
     )
-    // Le bleu est déjà pris par Ballade : le chiffre l'indique.
-    const blue = within(group).getByRole('radio', {
-      name: labels.colors.option(labels.colors.names.c0, 1),
-    })
+    // Le bleu est déjà pris par Ballade : c'est signalé.
+    expect(
+      within(group).getByRole('radio', { name: labels.colors.option(labels.colors.names.c0, 1) }),
+    ).toBeInTheDocument()
     await userEvent.click(within(group).getByRole('radio', { name: 'olive' }))
-    expect(blue).toHaveAttribute('aria-checked', 'false')
+    await userEvent.click(screen.getByRole('button', { name: labels.colors.choose }))
+    expect(await screen.findByRole('button', { name: /Couleur\s*olive/ })).toBeInTheDocument()
     await userEvent.click(save())
     await vi.waitFor(async () => expect((await db.projects.get(p.id))?.color).toBe('c7'))
   })
