@@ -19,7 +19,8 @@ import {
   listHistory,
   listManualEntries,
 } from './sessions'
-import { getProjectReport, getWeeklyReport } from './report'
+import { getPeriodReport, getProjectPeriodReport } from './report'
+import type { Granularity, Period } from './period'
 import type { Day, Timestamp, WeekStart } from './types'
 import { getDayOverview, getDayPlan, getDayTasks, getWeekOverview } from './week'
 
@@ -111,18 +112,41 @@ export function useManualEntries() {
 
 // ---------- Bilan (6.2, 6.3) ----------
 
-export function useWeeklyReport(weekStart: WeekStart, now: Timestamp) {
-  return useLiveQuery(() => getWeeklyReport(weekStart, now), [weekStart, now])
-}
-
-export function useProjectReport(projectId: string | undefined, now: Timestamp) {
+export function usePeriodReport(
+  period: Period,
+  granularity: Granularity,
+  hiddenCategoryIds: readonly string[],
+  now: Timestamp,
+) {
   return useLiveQuery(
-    async () => (projectId ? getProjectReport(projectId, now) : null),
-    [projectId, now],
+    () => getPeriodReport(period, granularity, hiddenCategoryIds, now),
+    [period.kind, period.start, period.end, granularity, hiddenCategoryIds.join(','), now],
   )
 }
 
-// ---------- Sauvegarde (7.1) ----------
+export function useProjectPeriodReport(
+  projectId: string | undefined,
+  period: Period,
+  granularity: Granularity | null,
+  hiddenCategoryIds: readonly string[],
+  now: Timestamp,
+) {
+  return useLiveQuery(
+    async () =>
+      projectId
+        ? getProjectPeriodReport(projectId, period, granularity, hiddenCategoryIds, now)
+        : null,
+    [
+      projectId,
+      period.kind,
+      period.start,
+      period.end,
+      granularity,
+      hiddenCategoryIds.join(','),
+      now,
+    ],
+  )
+}
 
 export function useLastExportAt() {
   return useLiveQuery(getLastExportAt)
