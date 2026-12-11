@@ -4,7 +4,8 @@ import { ValidationError } from './errors'
 import { ensureCategories, defaultCategory, sectionCategoryId } from './categories'
 import { pickColor, projectColorMap, type ProjectColor } from './colors'
 import { byTaskOrder, isArchived, purgeTask, taskHasTime } from './projects'
-import type { Day, Project, Section, Task } from './types'
+import { listRealEntriesForTasks } from './sessions'
+import type { Day, DurationSec, Project, Section, Task, Timestamp } from './types'
 
 // Écran d'édition du projet (lot 5) : tout est enregistré d'un bloc, en une transaction.
 // Si une règle bloque (nom vide, temps enregistré…), rien n'est modifié.
@@ -15,6 +16,8 @@ export interface TaskDraft {
   label: string
   /** Tâche à archiver à l'enregistrement. */
   archive?: boolean
+  /** Lot 26, au chargement : temps réel total de la tâche (`null` = aucun temps enregistré). */
+  realSec?: DurationSec | null
 }
 
 export interface SectionDraft {
@@ -26,6 +29,8 @@ export interface SectionDraft {
   archive?: boolean
   /** Lot 26 : catégorie (absente = la première catégorie active, ex. Piano). */
   categoryId?: string
+  /** Lot 26, au chargement : une tâche archivée de la section a du temps (section non retirable). */
+  archivedTasksHaveTime?: boolean
 }
 
 export interface ProjectDraft {
@@ -41,7 +46,10 @@ export interface ProjectDraft {
 }
 
 /** Charge un projet existant dans le format de l'éditeur (tâches actives, sections non archivées). */
-export async function loadProjectDraft(projectId: string): Promise<ProjectDraft | null> {
+export async function loadProjectDraft(
+  projectId: string,
+  now: Timestamp = Date.now(),
+): Promise<ProjectDraft | null> {
   const all = await db.projects.toArray()
   const project = all.find((p) => p.id === projectId)
   if (!project || project.deletedAt !== null) return null
@@ -49,9 +57,16 @@ export async function loadProjectDraft(projectId: string): Promise<ProjectDraft 
   const sections = (await db.sections.where('projectId').equals(projectId).toArray())
     .filter((s) => !isArchived(s))
     .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)
-  const tasks = (await db.tasks.where('projectId').equals(projectId).toArray())
-    .filter((t) => t.status === 'active')
-    .sort(byTaskOrder)
+  const allTasks = await db.tasks.where('projectId').equals(projectId).toArray()
+  const tasks = allTasks.filter((t) => t.status === 'active').sort(byTaskOrder)
+  // Lot 26 : temps réel de chaque tâche, toutes dates confondues.
+  const realSec = new Map<string, DurationSec>()
+  for (const e of await listRealEntriesForTasks(
+    allTasks.map((t) => t.id),
+    now,
+  )) {
+    realSec.set(e.taskId, (realSec.get(e.taskId) ?? 0) + e.durationSec)
+  }
   return {
     id: project.id,
     name: project.name,
@@ -62,7 +77,12 @@ export async function loadProjectDraft(projectId: string): Promise<ProjectDraft 
       id: s.id,
       name: s.name,
       categoryId: sectionCategoryId(s, categories) ?? undefined,
-      tasks: tasks.filter((t) => t.sectionId === s.id).map((t) => ({ id: t.id, label: t.label })),
+      archivedTasksHaveTime: allTasks.some(
+        (t) => t.sectionId === s.id && t.status === 'archived' && realSec.has(t.id),
+      ),
+      tasks: tasks
+        .filter((t) => t.sectionId === s.id)
+        .map((t) => ({ id: t.id, label: t.label, realSec: realSec.get(t.id) ?? null })),
     })),
   }
 }
