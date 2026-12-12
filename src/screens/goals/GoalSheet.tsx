@@ -16,6 +16,7 @@ export function GoalSheet({
   weekTitle,
   recurring,
   override,
+  explanation,
   onClose,
   onSave,
 }: {
@@ -23,6 +24,8 @@ export function GoalSheet({
   weekTitle: string
   recurring: DurationSec | null
   override: DurationSec | null
+  /** Lot 30 : état de l'objectif cette semaine, en une phrase (`null` = rien à dire). */
+  explanation?: string | null
   onClose: () => void
   onSave: (recurring: DurationSec | null, override: DurationSec | null) => void
 }) {
@@ -37,6 +40,7 @@ export function GoalSheet({
       onConfirm={() => onSave(all, week)}
     >
       <p className="mb-2 text-sm text-muted">{weekTitle}</p>
+      {explanation && <p className="mb-2 text-sm">{explanation}</p>}
       <div className={row}>
         <span>
           <b className="block font-semibold">{t.allWeeks}</b>

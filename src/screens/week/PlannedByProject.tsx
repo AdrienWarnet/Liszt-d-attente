@@ -4,7 +4,7 @@ import { formatDuration } from '../../data/durations'
 import { formatGap, type WeekOverview } from '../../data/week'
 import { labels } from '../../labels'
 import { GoalTag } from '../goals/GoalTag'
-import { goalStatusText } from '../goals/goalText'
+import { GoalProgress } from '../goals/GoalProgress'
 
 const t = labels.week
 
@@ -74,7 +74,7 @@ export function PlannedByProject({
         {listed.length > 0 && (
           <ul className="mt-2.5">
             {listed.map(({ project, color, planned, real, goal }) => {
-              const status = goalStatusText(goal, real, true)
+              const hasGoal = goal.goal !== null || goal.override !== null
               return (
                 <li key={project.id}>
                   <button
@@ -94,11 +94,13 @@ export function PlannedByProject({
                           {formatDuration(planned)}
                         </span>
                       </span>
-                      {status && (
-                        <span
-                          className={`block text-[13px] tabular-nums ${goal.status === 'reached' ? 'font-bold text-felt' : 'text-muted'}`}
-                        >
-                          {status}
+                      {hasGoal && (
+                        <span className="block text-[13px]">
+                          <GoalProgress
+                            goal={goal}
+                            real={real}
+                            format={labels.goals.projectProgress}
+                          />
                           {goal.override !== null && <GoalTag />}
                         </span>
                       )}

@@ -234,10 +234,13 @@ describe('Objectif par catégorie dans Avancement (lot 30)', () => {
     renderApp('/semaine')
     const row = await screen.findByRole('button', { name: labels.goals.edit(piano.name) })
     expect(row).toHaveTextContent(labels.goals.categoryRow(piano.name))
-    expect(row).toHaveTextContent('2:00 · réel 1:00 · rien de prévu')
+    expect(row).toHaveTextContent('1:00 / 2:00rien de prévu')
     await userEvent.click(row)
-    expect(within(screen.getByRole('dialog')).getByRole('heading')).toHaveTextContent(
+    const sheet = screen.getByRole('dialog')
+    expect(within(sheet).getByRole('heading')).toHaveTextContent(
       labels.goals.sheetTitle(piano.name),
     )
+    // L'explication de l'icône est dans la feuille.
+    expect(sheet).toHaveTextContent(labels.goals.explain.nothingPlanned)
   })
 })

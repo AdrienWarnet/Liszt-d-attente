@@ -154,7 +154,7 @@ describe('Objectif du projet dans sa fiche (lot 28)', () => {
     const p = await createProject({ name: 'Ballade' })
     renderApp(`/projets/${p.id}`)
     const row = await screen.findByRole('button', { name: labels.goals.edit('Ballade') })
-    expect(row).toHaveTextContent(labels.goals.setOne)
+    expect(row).toHaveTextContent(labels.goals.none)
     await userEvent.click(row)
     const box = within(screen.getByRole('dialog')).getByLabelText(labels.goals.allWeeks)
     await userEvent.type(box, '300')
@@ -162,7 +162,7 @@ describe('Objectif du projet dans sa fiche (lot 28)', () => {
     await userEvent.click(screen.getByRole('button', { name: labels.common.save }))
     await waitFor(() =>
       expect(screen.getByRole('button', { name: labels.goals.edit('Ballade') })).toHaveTextContent(
-        '3:00 · réel — · rien de prévu',
+        '— / 3:00',
       ),
     )
     const goals = await db.goals.toArray()

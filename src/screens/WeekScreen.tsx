@@ -18,6 +18,7 @@ import type { WeekStart } from '../data/types'
 import { labels } from '../labels'
 import { GoalSheet } from './goals/GoalSheet'
 import { GoalRow } from './goals/GoalRow'
+import { goalExplanation } from './goals/goalText'
 import { PlannedByProject } from './week/PlannedByProject'
 
 function ProgressPanel({
@@ -130,12 +131,12 @@ export function WeekScreen() {
   const edited =
     overview && editing
       ? editing === GENERAL_GOAL
-        ? { name: labels.goals.general, goal: overview.week.goal }
+        ? { name: labels.goals.general, goal: overview.week.goal, real: overview.week.real }
         : (() => {
             const cat = overview.week.categoryGoals.find((c) => c.category.id === editing)
-            if (cat) return { name: cat.category.name, goal: cat.goal }
+            if (cat) return { name: cat.category.name, goal: cat.goal, real: cat.real }
             const row = overview.projects.find((p) => p.project.id === editing)
-            return row && { name: row.project.name, goal: row.goal }
+            return row && { name: row.project.name, goal: row.goal, real: row.real }
           })()
       : undefined
 
@@ -161,6 +162,7 @@ export function WeekScreen() {
           weekTitle={periodTitle(slidingPeriod('week', ws))}
           recurring={edited.goal.recurring}
           override={edited.goal.override}
+          explanation={goalExplanation(edited.goal, edited.real)}
           onClose={() => setEditing(null)}
           onSave={async (recurring, override) => {
             setEditing(null)

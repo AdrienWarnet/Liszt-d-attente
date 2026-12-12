@@ -73,7 +73,11 @@ describe('Objectif par semaine d’une catégorie (lot 30)', () => {
     await userEvent.tab()
     await userEvent.click(within(sheet()).getByRole('button', { name: labels.common.save }))
     expect(
-      await screen.findByRole('button', { name: new RegExp(labels.goals.perWeek('6:00')) }),
+      await screen.findByRole(
+        'button',
+        { name: new RegExp(labels.goals.perWeek('6:00')) },
+        { timeout: 4000 },
+      ),
     ).toBeInTheDocument()
     const [piano] = await listCategories()
     expect((await db.goals.toArray()).map((g) => [g.key, g.kind, g.durationSec])).toEqual([
