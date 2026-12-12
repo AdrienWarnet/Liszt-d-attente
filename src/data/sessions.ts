@@ -386,6 +386,11 @@ export interface SessionTaskLine extends TaskContext {
   hasTime: boolean
   /** Temps prévu ce jour-là (jour de la session), `null` si non prévu ou sans durée. */
   plannedSec: DurationSec | null
+  /**
+   * Lot 31 (retour d'Adele) : temps déjà fait sur la tâche ce jour-là hors de cette session
+   * (autres sessions, ajouts manuels) ; `null` si rien.
+   */
+  beforeSec: DurationSec | null
   running: boolean
 }
 
@@ -396,13 +401,20 @@ async function sessionLines(session: Session, now: Timestamp): Promise<SessionTa
   const segments = await db.timeSegments.filter((s) => s.sessionId === session.id).toArray()
   const contexts = await taskContexts(sts.map((st) => st.taskId))
   const plans = await db.taskDayPlans.where('day').equals(session.day).toArray()
+  const dayEntries = await listRealEntries([session.day], now)
   return sts
     .filter((st) => contexts.has(st.taskId))
     .map((st) => {
       const own = segments.filter((s) => s.taskId === st.taskId)
+      const durationSec = taskDuration(st, own, now) ?? 0
+      const dayTotal = dayEntries
+        .filter((e) => e.taskId === st.taskId)
+        .reduce((sum, e) => sum + e.durationSec, 0)
+      const before = dayTotal - durationSec
       return {
         ...contexts.get(st.taskId)!,
-        durationSec: taskDuration(st, own, now) ?? 0,
+        durationSec,
+        beforeSec: before > 0 ? before : null,
         corrected: st.correctedDurationSec !== null,
         running: own.some((s) => s.endedAt === null),
         hasTime: own.length > 0 || st.correctedDurationSec !== null,
@@ -644,7 +656,14 @@ export async function removeTaskFromSession(sessionId: string, taskId: string) {
   })
 }
 
-/** Reste du temps prévu d'une tâche dans la session : prévu − fait (négatif = au-dessus). */
-export function plannedRemaining(line: Pick<SessionTaskLine, 'plannedSec' | 'durationSec'>) {
-  return line.plannedSec === null ? null : line.plannedSec - line.durationSec
+/**
+ * Reste du temps prévu d'une tâche : prévu − fait dans la journée (cette session et ce qui a
+ * été fait avant ; lot 31). Négatif = au-dessus du prévu.
+ */
+export function plannedRemaining(
+  line: Pick<SessionTaskLine, 'plannedSec' | 'durationSec' | 'beforeSec'>,
+) {
+  return line.plannedSec === null
+    ? null
+    : line.plannedSec - (line.beforeSec ?? 0) - line.durationSec
 }
