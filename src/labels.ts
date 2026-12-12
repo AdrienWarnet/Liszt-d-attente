@@ -699,6 +699,13 @@ export const labels = {
     empty: 'Aucun retour pour l’instant.',
     sentOn: (date: string) => `Envoyé le ${date}`,
     pending: 'En attente d’envoi',
+    // Lot 32 : état donné par Adrien sous chaque retour de l'historique.
+    replies: {
+      done: '✓ Pris en compte',
+      planned: 'Prévu',
+      declined: 'Pas retenu',
+    },
+    reply: (status: string, note: string) => `${status} · ${note}`,
   },
   errors: {
     nameRequired: 'Donne un nom au projet.',
