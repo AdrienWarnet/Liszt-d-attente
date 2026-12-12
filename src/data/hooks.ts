@@ -1,4 +1,4 @@
-import { getGoalsReport } from './goals'
+import { currentRecurringGoals, getGoalsReport } from './goals'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getLastExportAt } from './backup'
 import { listCategories, listCategoryRows } from './categories'
@@ -168,6 +168,11 @@ export function useDaySessions(day: Day, now: Timestamp) {
 }
 
 // Lot 28 : objectifs.
+/** Lot 30 : objectifs « toutes les semaines » en vigueur cette semaine, par clé. */
+export function useCurrentGoals(now: Timestamp) {
+  return useLiveQuery(() => currentRecurringGoals(now), [now])
+}
+
 export function useGoalsReport(period: Period, now: Timestamp) {
   return useLiveQuery(
     () => getGoalsReport(period, now),

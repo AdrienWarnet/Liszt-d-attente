@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { exportData, importData } from './backup'
+import { archiveCategory, ensureCategories } from './categories'
 import { db } from './db'
 import {
   GENERAL_GOAL,
@@ -7,6 +8,7 @@ import {
   getGoalsReport,
   listGoals,
   saveGoalSheet,
+  setGoalFromThisWeek,
   setRecurringGoal,
   setWeekGoal,
   weekGoal,
@@ -230,5 +232,61 @@ describe('Objectifs dans la Semaine et le Bilan (lot 28)', () => {
     delete old.tables.goals
     await importData(old)
     expect(await db.goals.count()).toBe(0)
+  })
+})
+
+describe('Objectifs par catégorie (lot 30)', () => {
+  async function withCategories() {
+    const [piano, table] = await ensureCategories()
+    const { ballade, liszt, a, b } = await setup()
+    // La section de Liszt passe en Table ; Ballade reste en Piano (catégorie par défaut).
+    await db.sections.update((await db.tasks.get(b.id))!.sectionId, { categoryId: table.id })
+    return { piano, table, ballade, liszt, a, b }
+  }
+
+  it('Semaine : réel et prévu de la catégorie ; sans objectif ou archivée, pas de ligne', async () => {
+    const { piano, table, a, b } = await withCategories()
+    await setGoalFromThisWeek(piano.id, 3 * H, NOW)
+    await addManualEntry(a.id, '2026-11-16', 1 * H) // Piano
+    await addManualEntry(b.id, '2026-11-17', 2 * H) // Table : ne compte pas pour Piano
+    await planTaskOnDay(a.id, '2026-11-20', 2.5 * H)
+
+    const week = await getWeekOverview('2026-11-16', NOW)
+    expect(week.week.categoryGoals.map((c) => [c.category.name, c.real, c.planned])).toEqual([
+      ['Piano', 1 * H, 2.5 * H],
+    ])
+    expect(week.week.categoryGoals[0].goal).toMatchObject({
+      goal: 3 * H,
+      status: 'short',
+      missingSec: 0.5 * H,
+    })
+
+    // Table sans objectif : pas de ligne. Piano archivé : sa ligne disparaît, l'objectif reste.
+    await setGoalFromThisWeek(table.id, null, NOW)
+    expect(await listGoals()).toHaveLength(1)
+    await archiveCategory(piano.id)
+    expect((await getWeekOverview('2026-11-16', NOW)).week.categoryGoals).toEqual([])
+    expect(await listGoals()).toHaveLength(1)
+  })
+
+  it('Bilan : les catégories juste après toute la musique', async () => {
+    const { piano, table, ballade, a, b } = await withCategories()
+    await setRecurringGoal(GENERAL_GOAL, '2026-11-09', 2 * H)
+    await setRecurringGoal(ballade.id, '2026-11-09', 1 * H)
+    await setRecurringGoal(table.id, '2026-11-09', 1 * H)
+    await setRecurringGoal(piano.id, '2026-11-09', 1 * H)
+    await addManualEntry(a.id, '2026-11-10', 1.5 * H)
+    await addManualEntry(b.id, '2026-11-11', 0.5 * H)
+
+    const rows = await getGoalsReport(slidingPeriod('week', '2026-11-09'), NOW)
+    expect(
+      rows.map((r) => [r.project?.name ?? r.category?.name ?? 'général', r.weeks[0].real]),
+    ).toEqual([
+      ['général', 2 * H],
+      ['Piano', 1.5 * H],
+      ['Table', 0.5 * H],
+      ['Ballade', 1.5 * H],
+    ])
+    expect(rows.map((r) => r.reachedCount)).toEqual([1, 1, 0, 1])
   })
 })

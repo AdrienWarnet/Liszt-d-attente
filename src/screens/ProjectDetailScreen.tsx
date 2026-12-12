@@ -20,6 +20,7 @@ import type { Project } from '../data/types'
 import { labels } from '../labels'
 import { GoalRow } from './goals/GoalRow'
 import { GoalSheet } from './goals/GoalSheet'
+import { goalExplanation } from './goals/goalText'
 import { ArchivedTasks } from './projects/Archiving'
 import { SectionCard } from './projects/SectionCard'
 
@@ -108,6 +109,7 @@ export function ProjectDetailScreen() {
           weekTitle={periodTitle(slidingPeriod('week', ws))}
           recurring={week.goal.recurring}
           override={week.goal.override}
+          explanation={goalExplanation(week.goal, week.real)}
           onClose={() => setEditingGoal(false)}
           onSave={async (recurring, override) => {
             setEditingGoal(false)

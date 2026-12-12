@@ -134,3 +134,23 @@ export function GripIcon() {
     </Icon>
   )
 }
+
+/** Lot 30 (retour d'Adele) : petit calendrier coché, « ton prévu y arrive ». */
+export function PlannedOkIcon({ size = 15 }: { size?: number }) {
+  return (
+    <Icon width={size} height={size}>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M3 10h18M8 3v4M16 3v4M9 15.5l2 2 4-4" />
+    </Icon>
+  )
+}
+
+/** Lot 30 (retour d'Adele) : triangle en trait, sans couleur, « il manque au prévu ». */
+export function PlannedShortIcon({ size = 15 }: { size?: number }) {
+  return (
+    <Icon width={size} height={size}>
+      <path d="M12 4 2.5 20h19L12 4Z" />
+      <path d="M12 10v4.5M12 17.5v.01" />
+    </Icon>
+  )
+}

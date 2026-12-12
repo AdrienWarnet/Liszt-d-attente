@@ -6,25 +6,21 @@ import { labels } from '../../labels'
 const t = labels.goals
 
 /**
- * Ligne d'état d'un objectif dans l'onglet Semaine : « ✓ Objectif atteint · 1:20 sur 1:00 »,
- * « Objectif 5:00 · réel 2:15 · ton prévu y arrive »… `null` s'il n'y a pas d'objectif.
+ * Lot 30 : phrase qui explique l'état d'un objectif, en haut de sa feuille (« Ton prévu y
+ * arrive : … »). `null` s'il n'y a pas d'objectif ou si la semaine est finie sans l'atteindre.
  */
-export function goalStatusText(
-  g: WeekGoal,
-  real: DurationSec | null,
-  withPrefix: boolean,
-): string | null {
+export function goalExplanation(g: WeekGoal, real: DurationSec | null): string | null {
   if (g.goal === null) return g.override === 0 ? t.noneThisWeek : null
-  const goal = formatDuration(g.goal)
-  const r = formatDuration(real)
-  if (g.status === 'reached') return t.reached(r, goal)
-  const rest =
-    g.status === 'onTrack'
-      ? t.onTrack(r)
-      : g.status === 'short'
-        ? t.short(r, formatDuration(g.missingSec))
-        : g.status === 'nothingPlanned'
-          ? t.nothingPlanned(r)
-          : t.missed(r)
-  return `${withPrefix ? t.goal(goal) : goal} · ${rest}`
+  switch (g.status) {
+    case 'reached':
+      return t.explain.reached(formatDuration(real), formatDuration(g.goal))
+    case 'onTrack':
+      return t.explain.onTrack
+    case 'short':
+      return t.explain.short(formatDuration(g.missingSec))
+    case 'nothingPlanned':
+      return t.explain.nothingPlanned
+    default:
+      return null
+  }
 }

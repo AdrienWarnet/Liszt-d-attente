@@ -18,6 +18,7 @@ import type { WeekStart } from '../data/types'
 import { labels } from '../labels'
 import { GoalSheet } from './goals/GoalSheet'
 import { GoalRow } from './goals/GoalRow'
+import { goalExplanation } from './goals/goalText'
 import { PlannedByProject } from './week/PlannedByProject'
 
 function ProgressPanel({
@@ -25,7 +26,8 @@ function ProgressPanel({
   onEditGoal,
 }: {
   week: WeekOverview['week']
-  onEditGoal: () => void
+  /** Clé de l'objectif touché : toute la musique ou une catégorie (lot 30). */
+  onEditGoal: (key: string) => void
 }) {
   const rest = formatRemaining(week.real, week.budget)
   return (
@@ -48,9 +50,21 @@ function ProgressPanel({
         goal={week.goal}
         real={week.real}
         name={labels.goals.general}
-        onEdit={onEditGoal}
+        onEdit={() => onEditGoal(GENERAL_GOAL)}
         className="mt-2.5 border-t border-line pt-2.5"
       />
+      {/* Lot 30 : une ligne par catégorie qui a un objectif cette semaine. */}
+      {week.categoryGoals.map(({ category, real, goal }) => (
+        <GoalRow
+          key={category.id}
+          goal={goal}
+          real={real}
+          name={category.name}
+          title={labels.goals.categoryRow(category.name)}
+          onEdit={() => onEditGoal(category.id)}
+          className="border-t border-line py-1"
+        />
+      ))}
     </div>
   )
 }
@@ -117,10 +131,12 @@ export function WeekScreen() {
   const edited =
     overview && editing
       ? editing === GENERAL_GOAL
-        ? { name: labels.goals.general, goal: overview.week.goal }
+        ? { name: labels.goals.general, goal: overview.week.goal, real: overview.week.real }
         : (() => {
+            const cat = overview.week.categoryGoals.find((c) => c.category.id === editing)
+            if (cat) return { name: cat.category.name, goal: cat.goal, real: cat.real }
             const row = overview.projects.find((p) => p.project.id === editing)
-            return row && { name: row.project.name, goal: row.goal }
+            return row && { name: row.project.name, goal: row.goal, real: row.real }
           })()
       : undefined
 
@@ -132,7 +148,7 @@ export function WeekScreen() {
       />
       {overview && (
         <>
-          <ProgressPanel week={overview.week} onEditGoal={() => setEditing(GENERAL_GOAL)} />
+          <ProgressPanel week={overview.week} onEditGoal={setEditing} />
           <DailyBudgets overview={overview} ws={ws} />
           <PlannedByProject overview={overview} onEditGoal={setEditing} />
         </>
@@ -146,6 +162,7 @@ export function WeekScreen() {
           weekTitle={periodTitle(slidingPeriod('week', ws))}
           recurring={edited.goal.recurring}
           override={edited.goal.override}
+          explanation={goalExplanation(edited.goal, edited.real)}
           onClose={() => setEditing(null)}
           onSave={async (recurring, override) => {
             setEditing(null)

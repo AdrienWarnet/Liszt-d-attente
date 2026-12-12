@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { DurationInput } from '../components/DurationInput'
 import { ChevronIcon } from '../components/icons'
 import { Screen } from '../components/Screen'
 import { Sheet } from '../components/Sheet'
 import { useToast } from '../components/Toast'
 import { ui } from '../components/ui'
+import { useNow } from '../components/useNow'
 import {
   archiveCategory,
   createCategory,
@@ -11,16 +13,25 @@ import {
   renameCategory,
   type CategoryRow,
 } from '../data/categories'
+import { formatDuration } from '../data/durations'
 import { isValidationError } from '../data/errors'
-import { useCategoryRows } from '../data/hooks'
+import { setGoalFromThisWeek } from '../data/goals'
+import { useCategoryRows, useCurrentGoals } from '../data/hooks'
+import type { DurationSec } from '../data/types'
 import { labels } from '../labels'
 
 const t = labels.categories
 const row = 'flex min-h-14 w-full items-center justify-between border-b border-line text-left'
 
-/** Lot 26 : Plus › Catégories — ajouter, renommer, archiver, réactiver. */
+/**
+ * Lot 26 : Plus › Catégories — ajouter, renommer, archiver, réactiver. Lot 30 : objectif par
+ * semaine de la catégorie (à partir de cette semaine).
+ */
 export function CategoriesScreen() {
   const rows = useCategoryRows()
+  const now = useNow(60_000)
+  const goals = useCurrentGoals(now)
+  const [goal, setGoal] = useState<DurationSec | null>(null)
   const toast = useToast()
   // `null` = feuille fermée ; `{ row: undefined }` = nouvelle catégorie.
   const [editing, setEditing] = useState<{ row?: CategoryRow } | null>(null)
@@ -30,14 +41,17 @@ export function CategoriesScreen() {
   const open = (r?: CategoryRow) => {
     setEditing({ row: r })
     setName(r?.category.name ?? '')
+    setGoal((r && goals?.get(r.category.id)) ?? null)
     setError(null)
   }
   const close = () => setEditing(null)
 
   const save = async () => {
     try {
-      if (editing?.row) await renameCategory(editing.row.category.id, name)
-      else await createCategory(name)
+      const id = editing?.row
+        ? (await renameCategory(editing.row.category.id, name), editing.row.category.id)
+        : (await createCategory(name)).id
+      await setGoalFromThisWeek(id, goal, Date.now())
       toast(editing?.row ? t.saved : t.added)
       close()
     } catch (e) {
@@ -67,7 +81,14 @@ export function CategoriesScreen() {
         {active.map((r) => (
           <li key={r.category.id}>
             <button type="button" className={`${row} font-semibold`} onClick={() => open(r)}>
-              {r.category.name}
+              <span>
+                {r.category.name}
+                {goals?.has(r.category.id) && (
+                  <small className="block text-xs font-normal text-muted tabular-nums">
+                    {labels.goals.perWeek(formatDuration(goals.get(r.category.id)!))}
+                  </small>
+                )}
+              </span>
               <span className="flex items-center gap-1 text-sm font-normal text-muted">
                 {t.sectionCount(r.sectionCount)}
                 <ChevronIcon />
@@ -129,6 +150,10 @@ export function CategoriesScreen() {
             {error}
           </p>
         )}
+        <div className="mt-3.5 flex items-center justify-between gap-3">
+          <span className="text-[13px] font-semibold text-muted">{labels.goals.field}</span>
+          <DurationInput value={goal} label={labels.goals.field} onCommit={setGoal} />
+        </div>
         {editing?.row && (
           <>
             <button

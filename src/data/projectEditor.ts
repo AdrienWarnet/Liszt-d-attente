@@ -4,7 +4,7 @@ import { ValidationError } from './errors'
 import { ensureCategories, defaultCategory, sectionCategoryId } from './categories'
 import { pickColor, projectColorMap, type ProjectColor } from './colors'
 import { toDay, weekStart } from './dates'
-import { effectiveGoal, setRecurringGoal } from './goals'
+import { effectiveGoal, setGoalFromThisWeek } from './goals'
 import { byTaskOrder, isArchived, purgeTask, taskHasTime } from './projects'
 import { listRealEntriesForTasks } from './sessions'
 import type { Day, DurationSec, Project, Section, Task, Timestamp } from './types'
@@ -249,12 +249,7 @@ export async function saveProjectDraft(
       }
 
       // Lot 28 : un objectif changé vaut à partir de cette semaine (pas de rétroactivité).
-      if (draft.goal !== undefined) {
-        const ws = weekStart(toDay(now))
-        const rows = await db.goals.where('key').equals(project.id).toArray()
-        if (effectiveGoal(rows, project.id, ws).recurring !== draft.goal)
-          await setRecurringGoal(project.id, ws, draft.goal)
-      }
+      if (draft.goal !== undefined) await setGoalFromThisWeek(project.id, draft.goal, now)
       return project.id
     },
   )

@@ -1,9 +1,10 @@
+import { listCategories, taskCategories } from './categories'
 import { addDays, addWeeks, toDay, weekDays, weekStart } from './dates'
 import { db } from './db'
 import type { Period } from './period'
 import { projectColorMap, type ProjectColor } from './projects'
 import { listRealEntries } from './sessions'
-import type { DurationSec, Goal, Project, Timestamp, WeekStart } from './types'
+import type { Category, DurationSec, Goal, Project, Timestamp, WeekStart } from './types'
 
 // Lot 28 : objectifs de temps par semaine (lundi → dimanche), pour toute la musique et par
 // projet. Indicatifs : jamais rouges, jamais bloquants. « Atteint » ne se dit que sur le
@@ -110,6 +111,35 @@ export function weekGoal(
 export const listGoals = () => db.goals.toArray()
 
 /**
+ * Objectif « toutes les semaines » réglé dans un projet ou une catégorie : vaut à partir de la
+ * semaine en cours ; rien n'est écrit s'il ne change pas (un réglage futur reste en place).
+ */
+export async function setGoalFromThisWeek(
+  key: string,
+  durationSec: DurationSec | null,
+  now: Timestamp,
+): Promise<void> {
+  const ws = weekStart(toDay(now))
+  await db.transaction('rw', db.goals, async () => {
+    const rows = await db.goals.where('key').equals(key).toArray()
+    if (effectiveGoal(rows, key, ws).recurring !== durationSec)
+      await setRecurringGoal(key, ws, durationSec)
+  })
+}
+
+/** Objectifs « toutes les semaines » en vigueur cette semaine, par clé (absente = aucun). */
+export async function currentRecurringGoals(now: Timestamp): Promise<Map<string, DurationSec>> {
+  const ws = weekStart(toDay(now))
+  const rows = await listGoals()
+  const result = new Map<string, DurationSec>()
+  for (const key of new Set(rows.map((r) => r.key))) {
+    const { recurring } = effectiveGoal(rows, key, ws)
+    if (recurring !== null) result.set(key, recurring)
+  }
+  return result
+}
+
+/**
  * Feuille d'objectif (Semaine, fiche du projet) : enregistre seulement ce qui a changé par
  * rapport à `before` (objectif de la semaine `ws` à l'ouverture de la feuille).
  */
@@ -137,8 +167,10 @@ export interface GoalWeek {
 
 export interface GoalReportRow {
   key: string
-  /** `null` pour toute la musique. */
+  /** `null` pour toute la musique et pour une catégorie. */
   project: Project | null
+  /** Lot 30 : objectif d'une catégorie (`null` sinon). */
+  category: Category | null
   color: ProjectColor | null
   deleted: boolean
   /** Objectif habituel de la dernière semaine (affiché « 1:00 / sem. »), hors « cette semaine seulement ». */
@@ -168,6 +200,7 @@ export async function getGoalsReport(period: Period, now: Timestamp): Promise<Go
   const entries = await listRealEntries(days, now)
   const tasks = await db.tasks.bulkGet([...new Set(entries.map((e) => e.taskId))])
   const projectOf = new Map(tasks.filter((t) => !!t).map((t) => [t!.id, t!.projectId]))
+  const categoryOf = await taskCategories(entries.map((e) => e.taskId))
   const real = new Map<string, DurationSec>() // `${key}|${weekStart}`
   const add = (key: string, ws: WeekStart, sec: DurationSec) =>
     real.set(`${key}|${ws}`, (real.get(`${key}|${ws}`) ?? 0) + sec)
@@ -176,12 +209,16 @@ export async function getGoalsReport(period: Period, now: Timestamp): Promise<Go
     add(GENERAL_GOAL, ws, e.durationSec)
     const projectId = projectOf.get(e.taskId)
     if (projectId) add(projectId, ws, e.durationSec)
+    const categoryId = categoryOf.get(e.taskId)
+    if (categoryId) add(categoryId, ws, e.durationSec)
   }
 
   const allProjects = await db.projects.toArray()
   const colors = projectColorMap(allProjects)
   const byCreation = [...allProjects].sort((a, b) => a.createdAt - b.createdAt)
-  const keys = [GENERAL_GOAL, ...byCreation.map((p) => p.id)]
+  // Lot 30 : les catégories viennent juste après toute la musique, dans leur ordre.
+  const categories = await listCategories()
+  const keys = [GENERAL_GOAL, ...categories.map((c) => c.id), ...byCreation.map((p) => p.id)]
   const result: GoalReportRow[] = []
   for (const key of keys) {
     const goalWeeks: GoalWeek[] = []
@@ -198,10 +235,12 @@ export async function getGoalsReport(period: Period, now: Timestamp): Promise<Go
       })
     }
     if (goalWeeks.length === 0) continue
-    const project = key === GENERAL_GOAL ? null : allProjects.find((p) => p.id === key)!
+    const category = categories.find((c) => c.id === key) ?? null
+    const project = allProjects.find((p) => p.id === key) ?? null
     result.push({
       key,
       project,
+      category,
       color: project ? colors.get(project.id)! : null,
       deleted: project ? project.deletedAt !== null : false,
       goal:

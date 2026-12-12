@@ -86,6 +86,7 @@ describe('budget', () => {
       real: null,
       categories: [],
       goal: { goal: null, recurring: null, override: null, status: null, missingSec: null },
+      categoryGoals: [],
     })
     expect(o.days.every((d) => d.budget === null && d.real === null && d.planned === null)).toBe(
       true,
@@ -187,6 +188,7 @@ describe('vue semaine', () => {
       real: 70 * 60,
       categories: [expect.objectContaining({ name: 'Piano', realSec: 70 * 60 })],
       goal: expect.objectContaining({ goal: null, status: null }),
+      categoryGoals: [],
     })
     expect(o.days.slice(0, 2).map((d) => [d.real, d.isToday])).toEqual([
       [1800, true],

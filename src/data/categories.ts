@@ -134,8 +134,27 @@ export async function realByCategory(
 ): Promise<CategoryShare[]> {
   if (entries.length === 0) return []
   const categories = await listCategories()
+  const categoryOf = await taskCategories(entries.map((e) => e.taskId))
+  const fallback = defaultCategory(categories)?.id ?? null
+  return groupShares(
+    entries.map((e) => ({
+      categoryId: categoryOf.get(e.taskId) ?? fallback,
+      realSec: e.durationSec,
+    })),
+    categories,
+  )
+}
+
+/**
+ * Lot 30 : catégorie de chaque tâche (celle de sa section ; `null` si la tâche ou la section
+ * n'existe plus et qu'il n'y a aucune catégorie).
+ */
+export async function taskCategories(
+  taskIds: readonly string[],
+): Promise<Map<string, string | null>> {
+  const categories = await listCategories()
   const tasks = new Map(
-    (await db.tasks.bulkGet([...new Set(entries.map((e) => e.taskId))]))
+    (await db.tasks.bulkGet([...new Set(taskIds)]))
       .filter((t): t is Task => !!t)
       .map((t) => [t.id, t]),
   )
@@ -145,16 +164,12 @@ export async function realByCategory(
       .map((s) => [s.id, s]),
   )
   const fallback = defaultCategory(categories)?.id ?? null
-  return groupShares(
-    entries.map((e) => {
-      const section = sections.get(tasks.get(e.taskId)?.sectionId ?? '')
-      return {
-        categoryId: section ? sectionCategoryId(section, categories) : fallback,
-        realSec: e.durationSec,
-      }
-    }),
-    categories,
-  )
+  const result = new Map<string, string | null>()
+  for (const id of taskIds) {
+    const section = sections.get(tasks.get(id)?.sectionId ?? '')
+    result.set(id, section ? sectionCategoryId(section, categories) : fallback)
+  }
+  return result
 }
 
 /** Regroupe des temps par catégorie (`null` ignoré), dans l'ordre des catégories. */
