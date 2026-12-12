@@ -37,7 +37,7 @@ Avant chaque ticket, lire : ce fichier, `docs/brief.md` (règles métier R1–R2
 - Archivage et suppression de projet ne suppriment **jamais** le temps passé (suppression logique). Un projet ou une section archivé (lot 14) sort des listes de tâches, reste visible à part (« Archive », « Sections archivées ») et se réactive ; `archivedAt` absent (données d'avant le lot 14) = non archivé.
 - Une section ou une tâche ne peut être supprimée (vraie suppression) que si aucun temps n'y est enregistré (lot 3) ; sinon on l'archive.
 - Toute écriture multi-tables passe par `db.transaction('rw', ...)`.
-- Retours d'Adele (lot 32) : à chaque lot qui traite un retour d'Adele, mettre à jour `src/data/feedbackReplies.ts` (identifiant du retour → `done` / `planned` / `declined` + note courte, jamais le texte du retour : dépôt public) avant la mise en ligne.
+- Retours d'Adele (lot 32) : à chaque lot qui traite un retour d'Adele, mettre à jour `src/data/feedbackReplies.ts` (identifiant du retour → `done` (Pris en compte) / `declined` (Pas retenu), sans état = En attente ; « Prévu » retiré au lot 33 + note courte, jamais le texte du retour : dépôt public) avant la mise en ligne.
 
 ## Modèle de données (Dexie, version 4 : table `feedbacks` ajoutée au lot 20, `categories` au lot 26, `goals` au lot 28)
 | Table | Clé / index | Champs |

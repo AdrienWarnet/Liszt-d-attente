@@ -702,10 +702,16 @@ export const labels = {
     // Lot 32 : état donné par Adrien sous chaque retour de l'historique.
     replies: {
       done: '✓ Pris en compte',
-      planned: 'Prévu',
       declined: 'Pas retenu',
     },
     reply: (status: string, note: string) => `${status} · ${note}`,
+    // Lot 33 : récap et sections dépliables de l'historique.
+    groups: {
+      waiting: 'En attente de réponse',
+      done: 'Pris en compte',
+      declined: 'Pas retenu',
+    },
+    recap: { waiting: 'En attente', done: 'Pris en compte', declined: 'Pas retenu' },
   },
   errors: {
     nameRequired: 'Donne un nom au projet.',

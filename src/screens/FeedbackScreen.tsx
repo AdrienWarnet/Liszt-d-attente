@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Screen } from '../components/Screen'
+import { Tiles } from '../components/Tiles'
+import { ChevronIcon } from '../components/icons'
 import { useToast } from '../components/Toast'
 import { ui } from '../components/ui'
 import { formatDayMonth, toDay } from '../data/dates'
@@ -9,7 +11,12 @@ import {
   addFeedback,
   sendPendingFeedbacks,
 } from '../data/feedback'
-import { getFeedbackReply } from '../data/feedbackReplies'
+import {
+  FEEDBACK_GROUPS,
+  getFeedbackReply,
+  groupFeedbacks,
+  type FeedbackGroup,
+} from '../data/feedbackReplies'
 import { useFeedbacks } from '../data/hooks'
 import type { Feedback, FeedbackKind, FeedbackScreen as FeedbackScreenId } from '../data/types'
 import { labels } from '../labels'
@@ -76,9 +83,42 @@ function FeedbackItem({ f }: { f: Feedback }) {
   )
 }
 
+/** Lot 33 : une section dépliable par état ; « En attente de réponse » ouverte au départ. */
+function FeedbackSection({ group, items }: { group: FeedbackGroup; items: Feedback[] }) {
+  const [open, setOpen] = useState(group === 'waiting')
+  if (items.length === 0) return null
+  return (
+    <section className="mb-2" aria-label={t.groups[group]}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex min-h-11 w-full items-center gap-2 text-left"
+      >
+        <h3 className="flex-1 text-[15px] font-bold">{t.groups[group]}</h3>
+        <span className="text-[13px] text-muted tabular-nums">{items.length}</span>
+        <span
+          className={`text-muted transition-transform ${open ? '-rotate-90' : 'rotate-90'}`}
+          aria-hidden="true"
+        >
+          <ChevronIcon />
+        </span>
+      </button>
+      {open && (
+        <ul className="mt-1">
+          {items.map((f) => (
+            <FeedbackItem key={f.id} f={f} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 /** Lot 20 : écrire un retour pour Adrien et revoir ceux déjà envoyés. */
 export function FeedbackScreen() {
   const feedbacks = useFeedbacks()
+  const groups = feedbacks && groupFeedbacks(feedbacks)
   const toast = useToast()
   const [text, setText] = useState('')
   const [screen, setScreen] = useState<FeedbackScreenId | null>(null)
@@ -148,11 +188,16 @@ export function FeedbackScreen() {
 
       <h2 className="mt-7 mb-2 font-serif text-2xl font-normal">{t.history}</h2>
       {feedbacks?.length === 0 && <p className={ui.fact}>{t.empty}</p>}
-      <ul>
-        {feedbacks?.map((f) => (
-          <FeedbackItem key={f.id} f={f} />
-        ))}
-      </ul>
+      {groups && feedbacks!.length > 0 && (
+        <>
+          <Tiles
+            tiles={FEEDBACK_GROUPS.map((g) => ({ label: t.recap[g], value: groups[g].length }))}
+          />
+          {FEEDBACK_GROUPS.map((g) => (
+            <FeedbackSection key={g} group={g} items={groups[g]} />
+          ))}
+        </>
+      )}
     </Screen>
   )
 }
