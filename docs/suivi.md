@@ -53,7 +53,7 @@ Ordre conseillé (révisé le 07/11/2026) : epic 1, puis 2.1 → lot 1 → 2.2 �
 ## Epic 6 — Bilan (MVP)
 | # | Ticket | Type | Qui | Dépend de | Statut |
 |---|---|---|---|---|---|
-| 6.1 | Valider le tableau de bord avec Adele | Décision | PO + Adele | — | À faire |
+| 6.1 | Valider le tableau de bord avec Adele | Décision | PO + Adele | — | Fait (12/12/2026 : Bilan version B choisi et utilisé par Adele, lot 27) |
 | 6.2 | Calculs du bilan hebdo | Donnée | CC | 3.1, 4.1, 5.1 | Fait |
 | 6.3 | Calculs du bilan projet | Donnée | CC | 4.1, 5.1 | Fait |
 | 6.4 | Écran Bilan hebdo (tableau de bord) | Front | CC | 6.2, lot 1 | Fait |
@@ -64,7 +64,7 @@ Ordre conseillé (révisé le 07/11/2026) : epic 1, puis 2.1 → lot 1 → 2.2 �
 |---|---|---|---|---|---|
 | 7.1 | Export et import JSON | Donnée | CC | 1.4 (+ tables v1) | Fait |
 | 7.2 | Écran Sauvegarde | Front | CC | 7.1 | Fait |
-| 7.3 | Checklist fin MVP et démo Adele | Décision | PO + Adele | Epics 1–7 | À faire |
+| 7.3 | Checklist fin MVP et démo Adele | Décision | PO + Adele | Epics 1–7 | Fait (12/12/2026) |
 
 ## Epics P2 (après démo MVP)
 | # | Ticket | Type | Qui | Dépend de | Statut |
@@ -124,14 +124,14 @@ Ordre conseillé (révisé le 07/11/2026) : epic 1, puis 2.1 → lot 1 → 2.2 �
 | Restauration testée (import sur un autre appareil, pas celui d'Adele) | Fait (11/12/2026, par Adele sur son téléphone : 8 projets, 95 tâches, 45 sessions, données conformes) |
 | Aucun secret ni donnée personnelle dans le repo ; `docs/` à jour | Fait (vérifié le 03/12/2026) |
 | README testé par une autre personne | Abandonné (PO, 03/12/2026 : seul développeur) |
-| Bilan validé avec Adele (6.1 : H1, H2) | À faire |
+| Bilan validé avec Adele (6.1 : H1, H2) | Fait (12/12/2026) |
 | Planning des sections : revoir ou abandonner | Abandonné (lot 25) |
 
 ## Hypothèses à vérifier
 | # | Hypothèse | Quand | Résultat |
 |---|---|---|---|
-| H1 | Format du bilan = tableau de bord du proto (mis à jour le 07/11/2026) | 6.1 | [ ] |
-| H2 | Projet supprimé affiché « (supprimé) » dans le bilan | 6.1 | [ ] |
+| H1 | Format du bilan = tableau de bord du proto (mis à jour le 07/11/2026) | 6.1 | [x] Remplacé par le Bilan par période, version B (lot 27), choisi par Adele |
+| H2 | Projet supprimé affiché « (supprimé) » dans le bilan | 6.1 | [x] Affiché ainsi, validé par le PO le 12/12/2026 |
 | H3 | Adele lance le chrono à chaque session | 7.3 | Confirmée (03/12/2026) |
 | H4 | Une seule session en cours à la fois | 7.3 | Confirmée (03/12/2026) |
 | H5 | Volume photos compatible avec le quota | 9.1 | Sans objet (epic 9 abandonnée) |
@@ -202,5 +202,5 @@ Ordre conseillé (révisé le 07/11/2026) : epic 1, puis 2.1 → lot 1 → 2.2 �
 | 11/12/2026 | Objectifs : un projet sans prévu n'apparaissait pas dans Semaine, il fallait passer par Plus › Objectifs. L'objectif d'un projet se règle désormais à sa création (« Objectif par semaine (facultatif) ») et dans sa fiche (ligne « Objectif de la semaine ») ; Plus › Objectifs est retiré ; l'objectif général reste dans Semaine › Avancement. Adele a beaucoup de projets : une liste de tous les projets dans Semaine ne marche pas | Décision PO, à annoncer à Adele | Lot 28 |
 | 12/12/2026 | Objectifs dans le Bilan : sous « Par projet », repliés (compte des objectifs atteints), une ligne par objectif dépliés. Adele veut aussi des objectifs par catégorie (pour isoler le piano) : lot 30, réglés dans la catégorie (Plus › Catégories), état dans Semaine › Avancement | Retour d'Adele, décision PO | Lots 28, 30 |
 | 11/12/2026 | Objectifs : séparés du budget (budget = temps disponible par jour, objectif = repère par semaine) ; un objectif au-dessus du budget n'est pas signalé ; réglage dans Plus › Objectifs, « cette semaine seulement » depuis l'onglet Semaine ; une semaine compte dans une période du Bilan dès qu'elle la chevauche | Décision PO (prototype) | Lot 28 |
-| 11/12/2026 | Objectifs : un réglage vaut à partir de la semaine où il est fait (les semaines passées gardent leur objectif, pas de rétroactivité) ; 0:00 « cette semaine seulement » = pas d'objectif cette semaine ; semaine finie non atteinte = « réel x » sans phrase ; le filtre par catégorie ne s'applique pas aux objectifs ; « / sem. » du Bilan = l'objectif habituel | Choix technique au plus simple, à confirmer avec Adele | Lot 28 |
+| 11/12/2026 | Objectifs : un réglage vaut à partir de la semaine où il est fait (les semaines passées gardent leur objectif, pas de rétroactivité) ; 0:00 « cette semaine seulement » = pas d'objectif cette semaine ; semaine finie non atteinte = « réel x » sans phrase ; le filtre par catégorie ne s'applique pas aux objectifs ; « / sem. » du Bilan = l'objectif habituel | Choix technique au plus simple, validé par le PO le 12/12/2026 ; à revoir seulement si Adele remonte un retour d'usage | Lot 28 |
 | 10/12/2026 | Planning des sections retiré de l'app (écran, Bilan, Bilan projet) ; table `sectionPlacements` gardée pour la sauvegarde ; un ancien placement n'élargit plus le graphique du Bilan projet. Objectifs par semaine : plus tard, en objectif récurrent par projet (proto d'abord). Rien n'est mergé avant validation d'Adele | Réponse d'Adele, décisions PO | Lot 25 |
