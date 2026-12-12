@@ -68,6 +68,35 @@ describe('Écran Faire un retour (lot 20)', () => {
     expect(saved).toMatchObject({ text: 'Le chrono saute', screen: null, kind: null, sentAt: null })
   })
 
+  it('lot 32 : sous un retour traité, l’état donné par Adrien ; rien sous un retour sans état', async () => {
+    const day = new Date(2026, 11, 10, 9).getTime()
+    await db.feedbacks.bulkAdd([
+      {
+        id: '68491b93-f1ff-4dca-a7d6-59d786c1e4b0',
+        text: 'Retour traité',
+        screen: null,
+        kind: null,
+        createdAt: day,
+        sentAt: day,
+      },
+      {
+        id: 'sans-etat',
+        text: 'Retour en attente',
+        screen: null,
+        kind: null,
+        createdAt: day,
+        sentAt: day,
+      },
+    ])
+    renderApp('/plus/retours')
+    const done = (await screen.findByText('Retour traité')).closest('li')!
+    const reply = within(done).getByText(t.reply(t.replies.done, 'Merci, c’est noté'))
+    expect(reply).toHaveClass('text-felt')
+    const other = screen.getByText('Retour en attente').closest('li')!
+    expect(within(other).getAllByRole('paragraph')).toHaveLength(3)
+    expect(within(other).queryByText(/Pris en compte|Prévu|Pas retenu/)).toBeNull()
+  })
+
   it('une puce touchée deux fois est décochée (champ facultatif)', async () => {
     const user = userEvent.setup()
     renderApp('/plus/retours')

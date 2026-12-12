@@ -9,6 +9,7 @@ import {
   addFeedback,
   sendPendingFeedbacks,
 } from '../data/feedback'
+import { getFeedbackReply } from '../data/feedbackReplies'
 import { useFeedbacks } from '../data/hooks'
 import type { Feedback, FeedbackKind, FeedbackScreen as FeedbackScreenId } from '../data/types'
 import { labels } from '../labels'
@@ -54,6 +55,7 @@ function FeedbackItem({ f }: { f: Feedback }) {
     f.kind && t.kinds[f.kind],
     f.screen && t.screens[f.screen],
   ].filter(Boolean)
+  const reply = getFeedbackReply(f.id)
   return (
     <li className={ui.card}>
       <p className={ui.crumb}>{meta.join(' · ')}</p>
@@ -61,6 +63,15 @@ function FeedbackItem({ f }: { f: Feedback }) {
       <p className={`${ui.fact} ${f.sentAt === null ? 'font-semibold text-felt' : ''}`}>
         {f.sentAt === null ? t.pending : t.sentOn(formatDayMonth(toDay(f.sentAt)))}
       </p>
+      {reply && (
+        <p
+          className={`mt-1 text-[13px] leading-snug ${
+            reply.status === 'done' ? 'font-semibold text-felt' : 'text-ink'
+          }`}
+        >
+          {t.reply(t.replies[reply.status], reply.note)}
+        </p>
+      )}
     </li>
   )
 }
