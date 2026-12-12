@@ -3,7 +3,8 @@
 // et une note courte, jamais le texte du retour.
 // À chaque lot qui traite un retour d'Adele, mettre à jour cette liste avant la mise en ligne.
 
-export type FeedbackReplyStatus = 'done' | 'planned' | 'declined'
+// Lot 33 : « Prévu » retiré (un retour est soit en attente, soit pris en compte, soit pas retenu).
+export type FeedbackReplyStatus = 'done' | 'declined'
 
 export interface FeedbackReply {
   status: FeedbackReplyStatus
@@ -36,4 +37,18 @@ export function getFeedbackReply(
   replies: Readonly<Record<string, FeedbackReply>> = FEEDBACK_REPLIES,
 ): FeedbackReply | null {
   return Object.hasOwn(replies, feedbackId) ? replies[feedbackId] : null
+}
+
+/** Sections de l'historique (lot 33) : sans réponse d'Adrien, pris en compte, pas retenu. */
+export type FeedbackGroup = 'waiting' | FeedbackReplyStatus
+export const FEEDBACK_GROUPS: readonly FeedbackGroup[] = ['waiting', 'done', 'declined']
+
+/** Range les retours par section en gardant leur ordre ; un retour pas encore envoyé est « waiting ». */
+export function groupFeedbacks<T extends { id: string }>(
+  feedbacks: readonly T[],
+  replies: Readonly<Record<string, FeedbackReply>> = FEEDBACK_REPLIES,
+): Record<FeedbackGroup, T[]> {
+  const groups: Record<FeedbackGroup, T[]> = { waiting: [], done: [], declined: [] }
+  for (const f of feedbacks) groups[getFeedbackReply(f.id, replies)?.status ?? 'waiting'].push(f)
+  return groups
 }

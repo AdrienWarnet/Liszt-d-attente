@@ -68,33 +68,39 @@ describe('Écran Faire un retour (lot 20)', () => {
     expect(saved).toMatchObject({ text: 'Le chrono saute', screen: null, kind: null, sentAt: null })
   })
 
-  it('lot 32 : sous un retour traité, l’état donné par Adrien ; rien sous un retour sans état', async () => {
+  it('lots 32-33 : récap par état, sections dépliables, état d’Adrien sous un retour traité', async () => {
     const day = new Date(2026, 11, 10, 9).getTime()
+    const base = { screen: null, kind: null, createdAt: day, sentAt: day }
     await db.feedbacks.bulkAdd([
-      {
-        id: '68491b93-f1ff-4dca-a7d6-59d786c1e4b0',
-        text: 'Retour traité',
-        screen: null,
-        kind: null,
-        createdAt: day,
-        sentAt: day,
-      },
-      {
-        id: 'sans-etat',
-        text: 'Retour en attente',
-        screen: null,
-        kind: null,
-        createdAt: day,
-        sentAt: day,
-      },
+      { ...base, id: '68491b93-f1ff-4dca-a7d6-59d786c1e4b0', text: 'Retour traité' },
+      { ...base, id: 'sans-etat', text: 'Retour en attente' },
+      { ...base, id: 'pas-envoye', text: 'Pas encore parti', sentAt: null },
     ])
+    const user = userEvent.setup()
     renderApp('/plus/retours')
-    const done = (await screen.findByText('Retour traité')).closest('li')!
-    const reply = within(done).getByText(t.reply(t.replies.done, 'Merci, c’est noté'))
-    expect(reply).toHaveClass('text-felt')
-    const other = screen.getByText('Retour en attente').closest('li')!
+
+    // Récap : 2 en attente (dont un pas encore envoyé), 1 pris en compte, 0 pas retenu.
+    const tile = async (label: string) => (await screen.findByText(label)).parentElement!
+    expect(await tile(t.recap.waiting)).toHaveTextContent('2')
+    expect(await tile(t.recap.declined)).toHaveTextContent('0')
+    // Section vide masquée ; « En attente de réponse » ouverte, les autres fermées.
+    expect(screen.queryByRole('region', { name: t.groups.declined })).toBeNull()
+    const waiting = screen.getByRole('region', { name: t.groups.waiting })
+    expect(within(waiting).getByText(t.pending)).toBeInTheDocument()
+    const other = within(waiting).getByText('Retour en attente').closest('li')!
     expect(within(other).getAllByRole('paragraph')).toHaveLength(3)
-    expect(within(other).queryByText(/Pris en compte|Prévu|Pas retenu/)).toBeNull()
+    expect(within(other).queryByText(/Pris en compte|Pas retenu/)).toBeNull()
+    expect(screen.queryByText('Retour traité')).toBeNull()
+
+    const done = screen.getByRole('region', { name: t.groups.done })
+    const toggle = within(done).getByRole('button', { name: new RegExp(t.groups.done) })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await user.click(toggle)
+    const item = within(done).getByText('Retour traité').closest('li')!
+    const reply = within(item).getByText(t.reply(t.replies.done, 'Merci, c’est noté'))
+    expect(reply).toHaveClass('text-felt')
+    await user.click(toggle)
+    expect(screen.queryByText('Retour traité')).toBeNull()
   })
 
   it('une puce touchée deux fois est décochée (champ facultatif)', async () => {
