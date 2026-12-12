@@ -26,15 +26,20 @@ import {
 import type { Session } from '../../data/types'
 import { labels } from '../../labels'
 
-/** « prévu 1:00 · reste 0:15 », ou « prévu 1:00 · 0:05 au-dessus du prévu » (constat). */
+/**
+ * « prévu 1:00 · reste 0:15 », ou « prévu 1:00 · 0:05 au-dessus du prévu » (constat). Lot 31 :
+ * le temps fait plus tôt dans la journée compte (« prévu 1:00 · 0:30 fait avant · reste 0:30 »).
+ */
 function plannedLine(line: SessionTaskLine) {
   const rest = plannedRemaining(line)!
   const planned = labels.session.planned(formatDuration(line.plannedSec))
+  const before =
+    line.beforeSec !== null && labels.session.doneBefore(formatDuration(line.beforeSec))
   const tail =
     rest >= 0
       ? labels.session.remaining(formatDuration(rest))
       : labels.session.overPlanned(formatDuration(-rest))
-  return `${planned} · ${tail}`
+  return [planned, before, tail].filter(Boolean).join(' · ')
 }
 
 interface Props {

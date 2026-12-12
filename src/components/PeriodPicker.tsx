@@ -120,7 +120,7 @@ export function PeriodPicker({
                   aria-pressed={draft.state.kind === k}
                   className={pressedChip(draft.state.kind === k)}
                   onClick={() =>
-                    setDraft({ ...draft, state: { ...draft.state, kind: k, perDay: false } })
+                    setDraft({ ...draft, state: { ...draft.state, kind: k, granularity: null } })
                   }
                 >
                   {words[k]}

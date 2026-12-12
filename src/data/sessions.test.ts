@@ -360,6 +360,34 @@ describe('lot 6 : ajout seul, retrait sans temps, prévu par tâche', () => {
     expect(plannedRemaining(lines[0])).toBe(15 * 60)
     expect(plannedRemaining(lines[1])).toBeNull()
   })
+
+  it('lot 31 : le reste compte ce qui a été fait plus tôt dans la journée', async () => {
+    const { plannedRemaining } = await import('./sessions')
+    const { planTaskOnDay } = await import('./week')
+    const { a } = await setup()
+    await planTaskOnDay(a.id, '2026-11-09', 3600)
+    // Matin : 0:30 sur la tâche, puis session terminée.
+    at(paris(9, 9))
+    const morning = await startSession()
+    await setSessionTasks(morning.id, [a.id])
+    await startTask(morning.id, a.id)
+    at(paris(9, 9, 30))
+    await endSession(morning.id)
+    // Après-midi : nouvelle session, pas encore de chrono ; un ajout manuel de 0:10 compte aussi.
+    await addManualEntry(a.id, '2026-11-09', 10 * 60)
+    at(paris(9, 15))
+    const afternoon = await startSession()
+    await setSessionTasks(afternoon.id, [a.id])
+    let [line] = (await getSessionView(afternoon.id))!.groups[0].items
+    expect([line.durationSec, line.beforeSec]).toEqual([0, 40 * 60])
+    expect(plannedRemaining(line)).toBe(20 * 60)
+    // Le chrono de l'après-midi s'ajoute : 0:25 de plus = 0:05 au-dessus du prévu.
+    await startTask(afternoon.id, a.id)
+    at(paris(9, 15, 25))
+    ;[line] = (await getSessionView(afternoon.id))!.groups[0].items
+    expect([line.durationSec, line.beforeSec]).toEqual([25 * 60, 40 * 60])
+    expect(plannedRemaining(line)).toBe(-5 * 60)
+  })
 })
 
 describe('lot 12 : sessions du jour', () => {

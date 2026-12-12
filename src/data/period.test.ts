@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
+  granularityChoices,
   customPeriod,
   defaultGranularity,
   movePeriod,
@@ -88,5 +89,22 @@ describe('périodes du Bilan (lot 27)', () => {
     expect(periodTitle(slidingPeriod('quarter', '2027-01-11'))).toBe('1er trimestre 2027')
     expect(periodTitle(slidingPeriod('year', '2026-12-11'))).toBe('2026')
     expect(periodTitle(customPeriod('2026-11-01', '2026-11-30'))).toBe('Du 1 nov. au 30 nov.')
+  })
+})
+
+describe('barres au choix (lot 31)', () => {
+  it('mois, trimestre et dates libres selon la longueur ; ni semaine ni année', () => {
+    expect(granularityChoices(slidingPeriod('week', '2026-11-18'))).toEqual([])
+    expect(granularityChoices(slidingPeriod('month', '2026-11-18'))).toEqual(['week', 'day'])
+    expect(granularityChoices(slidingPeriod('quarter', '2026-11-18'))).toEqual(['week', 'month'])
+    expect(granularityChoices(slidingPeriod('year', '2026-11-18'))).toEqual([])
+    expect(granularityChoices(customPeriod('2026-11-01', '2026-11-05'))).toEqual([])
+    expect(granularityChoices(customPeriod('2026-11-01', '2026-11-20'))).toEqual(['day', 'week'])
+    expect(granularityChoices(customPeriod('2026-10-01', '2026-11-20'))).toEqual([
+      'day',
+      'week',
+      'month',
+    ])
+    expect(granularityChoices(customPeriod('2026-06-01', '2027-03-31'))).toEqual(['week', 'month'])
   })
 })

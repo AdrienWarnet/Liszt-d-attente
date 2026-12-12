@@ -121,7 +121,15 @@ describe('Écran Bilan par période (lot 27)', () => {
     const quarter = await screen.findByRole('region', { name: labels.report.byColumn.week })
     for (const m of ['oct.', 'nov.', 'déc.'])
       expect(within(quarter).getByText(m)).toBeInTheDocument()
+    // Lot 31 : trimestre par semaine ou par mois.
+    await userEvent.click(screen.getByRole('button', { name: labels.report.granularity.month }))
+    expect(
+      await screen.findByRole('region', { name: labels.report.byColumn.month }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: labels.report.granularity.day })).toBeNull()
     await choosePeriod(labels.report.periods.year)
+    // Année : par mois seulement, pas de choix.
+    expect(screen.queryByRole('group', { name: labels.report.granularity.label })).toBeNull()
     expect(screen.getByText('2026')).toBeInTheDocument()
     expect(
       await screen.findByRole('region', { name: labels.report.byColumn.month }),

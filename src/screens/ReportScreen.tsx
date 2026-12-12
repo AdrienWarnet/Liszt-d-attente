@@ -14,7 +14,7 @@ import { isCategoryActive } from '../data/categories'
 import { today } from '../data/dates'
 import { formatDuration } from '../data/durations'
 import { useCategories, useGoalsReport, usePeriodReport } from '../data/hooks'
-import type { Granularity } from '../data/period'
+import { granularityChoices, type Granularity } from '../data/period'
 import type { ProjectColor } from '../data/projects'
 import type { PeriodReport } from '../data/report'
 import { useHiddenCategories } from '../data/reportFilter'
@@ -36,6 +36,7 @@ function Dashboard({
   report,
   state,
   granularity,
+  choices,
   onChange,
   onOpenProject,
   goals,
@@ -44,6 +45,8 @@ function Dashboard({
   goals: ReactNode
   state: PeriodState
   granularity: Granularity
+  /** Lot 31 : barres au choix (vide = pas de choix). */
+  choices: Granularity[]
   onChange: (s: PeriodState) => void
   onOpenProject: (projectId: string) => void
 }) {
@@ -84,19 +87,19 @@ function Dashboard({
       <div className="mb-3.5" />
 
       <section className={ui.panel} aria-label={words.byColumn[granularity]}>
-        {/* Mois : les puces Par semaine / Par jour font office de titre. */}
-        {state.kind !== 'month' && (
+        {/* Mois, trimestre, dates libres (lot 31) : les puces Par jour / semaine / mois font office de titre. */}
+        {choices.length === 0 && (
           <h3 className="text-[15px] font-bold">{words.byColumn[granularity]}</h3>
         )}
-        {state.kind === 'month' && (
+        {choices.length > 0 && (
           <div role="group" aria-label={words.granularity.label} className="flex flex-wrap gap-1.5">
-            {(['week', 'day'] as const).map((g) => (
+            {choices.map((g) => (
               <button
                 key={g}
                 type="button"
                 aria-pressed={granularity === g}
                 className={pressedChip(granularity === g)}
-                onClick={() => onChange({ ...state, perDay: g === 'day' })}
+                onClick={() => onChange({ ...state, granularity: g })}
               >
                 {words.granularity[g]}
               </button>
@@ -213,6 +216,7 @@ export function ReportScreen() {
           report={report}
           state={state}
           granularity={granularity}
+          choices={granularityChoices(period)}
           onChange={change}
           goals={goals && <GoalsPanel rows={goals} single={state.kind === 'week'} />}
           onOpenProject={(id) =>

@@ -2,6 +2,7 @@ import { addDays } from '../../data/dates'
 import {
   customPeriod,
   defaultGranularity,
+  granularityChoices,
   isSliding,
   slidingPeriod,
   type Granularity,
@@ -19,8 +20,8 @@ export interface PeriodState {
   day: Day
   from: Day
   to: Day
-  /** Mois affiché avec une barre par jour (sinon une par semaine). */
-  perDay: boolean
+  /** Lot 31 : une barre par jour, semaine ou mois choisie ; `null` = selon la période. */
+  granularity: Granularity | null
 }
 
 const KINDS: readonly PeriodKind[] = ['week', 'month', 'quarter', 'year', 'custom', 'all']
@@ -43,7 +44,7 @@ export function readPeriodState(
     day: isDay(d) ? d : isDay(legacyWeek) ? legacyWeek : today,
     from: isDay(from) ? from : addDays(today, -29),
     to: isDay(to) ? to : today,
-    perDay: params.get('g') === 'day',
+    granularity: (['day', 'week', 'month'] as const).find((g) => g === params.get('g')) ?? null,
   }
 }
 
@@ -51,7 +52,7 @@ export function writePeriodState(s: PeriodState): Record<string, string> {
   const out: Record<string, string> = { p: s.kind }
   if (isSliding(s.kind)) out.d = s.day
   if (s.kind === 'custom') Object.assign(out, { from: s.from, to: s.to })
-  if (s.kind === 'month' && s.perDay) out.g = 'day'
+  if (s.granularity) out.g = s.granularity
   return out
 }
 
@@ -62,6 +63,9 @@ export function resolvePeriod(s: PeriodState, today: Day): Period {
   return { kind: 'all', start: today, end: today }
 }
 
+/** Barres choisies si la période les propose, sinon celles par défaut de la période. */
 export function granularityOf(s: PeriodState, period: Period): Granularity {
-  return s.kind === 'month' && s.perDay ? 'day' : defaultGranularity(period)
+  return s.granularity && granularityChoices(period).includes(s.granularity)
+    ? s.granularity
+    : defaultGranularity(period)
 }

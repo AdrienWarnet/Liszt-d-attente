@@ -90,6 +90,23 @@ export function defaultGranularity(period: Period): Granularity {
   return n <= 31 ? 'day' : n <= 190 ? 'week' : 'month'
 }
 
+/**
+ * Lot 31 (idée d'Adele) : barres au choix selon la période. Mois : par semaine ou par jour ;
+ * trimestre : par semaine ou par mois ; dates libres : par jour (jusqu'à 2 mois), par semaine
+ * (dès 8 jours), par mois (dès 45 jours). Vide = pas de choix (semaine, année).
+ */
+export function granularityChoices(period: Period): Granularity[] {
+  if (period.kind === 'month') return ['week', 'day']
+  if (period.kind === 'quarter') return ['week', 'month']
+  if (period.kind !== 'custom') return []
+  const n = dayCount(period)
+  const choices: Granularity[] = []
+  if (n <= 62) choices.push('day')
+  if (n >= 8) choices.push('week')
+  if (n >= 45) choices.push('month')
+  return choices.length > 1 ? choices : []
+}
+
 const monthLong = new Intl.DateTimeFormat('fr-FR', { month: 'long' })
 const monthShort = new Intl.DateTimeFormat('fr-FR', { month: 'short' })
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -169,7 +186,8 @@ export function periodColumns(period: Period, granularity: Granularity): PeriodC
     })
     d = addDays(end, 1)
   }
-  return cols
+  // Lot 31 : peu de mois (trimestre par mois), place pour « oct. » plutôt que l'initiale.
+  return cols.length <= 6 ? cols.map((c) => ({ ...c, label: c.rowLabel })) : cols
 }
 
 /** Titre de la période, ex. « Semaine du 7 déc. », « Décembre 2026 », « 4e trimestre 2026 ». */

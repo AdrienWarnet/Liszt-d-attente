@@ -300,6 +300,7 @@ export const labels = {
     uncheckAllPlanned: 'Tout décocher',
     planned: (planned: string) => `prévu ${planned}`,
     remaining: (rest: string) => `reste ${rest}`,
+    doneBefore: (done: string) => `${done} fait avant`,
     overPlanned: (over: string) => `${over} au-dessus du prévu`,
     removeTask: (task: string) => `Retirer ${task} de la session`,
     // Lot 17 : corriger un chrono pendant la session.
@@ -604,7 +605,7 @@ export const labels = {
       change: (title: string) => `${title} : changer la période`,
       show: 'Afficher',
     },
-    granularity: { label: 'Une barre', day: 'Par jour', week: 'Par semaine' },
+    granularity: { label: 'Une barre', day: 'Par jour', week: 'Par semaine', month: 'Par mois' },
     byColumn: { day: 'Par jour', week: 'Par semaine', month: 'Par mois' },
     tapColumn: 'Touche une barre pour voir son détail.',
     // Lot 27 : filtre par catégorie (mémorisé), le budget n'est jamais filtré.
