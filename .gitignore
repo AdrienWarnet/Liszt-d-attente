@@ -21,3 +21,6 @@ coverage
 .DS_Store
 *.suo
 *.sw?
+
+# Sauvegardes d'Adele (données personnelles, jamais dans le dépôt public)
+data-save/
