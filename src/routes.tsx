@@ -15,6 +15,7 @@ import { ReportScreen } from './screens/ReportScreen'
 import { ReviewScreen } from './screens/ReviewScreen'
 import { SessionScreen } from './screens/SessionScreen'
 import { WeekScreen } from './screens/WeekScreen'
+import { YearRecapScreen } from './screens/YearRecapScreen'
 
 export const routes: RouteObject[] = [
   {
@@ -36,6 +37,8 @@ export const routes: RouteObject[] = [
       { path: 'plus/sauvegarde', element: <BackupScreen /> },
       { path: 'plus/retours', element: <FeedbackScreen /> },
       { path: 'plus/categories', element: <CategoriesScreen /> },
+      { path: 'liszt/:year', element: <YearRecapScreen /> },
+      { path: 'liszt/:year/fiche', element: <YearRecapScreen cardOnly /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   durationFromDigits,
+  formatDurationHours,
   durationToDigits,
   editDurationDigits,
   formatClock,
@@ -135,5 +136,13 @@ describe('formatClock', () => {
     expect(formatClock(0)).toBe('0:00:00')
     expect(formatClock(754)).toBe('0:12:34')
     expect(formatClock(3600 + 59.9)).toBe('1:00:59')
+  })
+})
+
+describe('formatDurationHours (lot 35)', () => {
+  it('52h03, 0h30, arrondi à la minute comme h:mm', () => {
+    expect(formatDurationHours(52 * 3600 + 3 * 60 + 28)).toBe('52h03')
+    expect(formatDurationHours(30 * 60)).toBe('0h30')
+    expect(formatDurationHours(89)).toBe('0h01')
   })
 })

@@ -44,6 +44,8 @@ export interface DaysStat {
   span: number
   /** Plus longue suite de jours joués d'affilée. */
   longestStreak: number
+  /** Lot 35 : jours joués, dans l'ordre (clavier des jours de la story). */
+  playedDays: Day[]
 }
 
 export interface ProjectShare {
@@ -318,6 +320,7 @@ export async function getYearRecap(
     since: playedDays[0],
     span: dayCount({ start: playedDays[0], end }),
     longestStreak: streak,
+    playedDays,
   }
 
   // Projets

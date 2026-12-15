@@ -14,6 +14,11 @@ export function formatDuration(sec: DurationSec | null): string {
   return `${sign}${hours}:${String(minutes).padStart(2, '0')}`
 }
 
+/** Lot 35 (« Liszt de l'année ») : durée en `52h03`, même arrondi que `formatDuration`. */
+export function formatDurationHours(sec: DurationSec): string {
+  return formatDuration(sec).replace(':', 'h')
+}
+
 // Saisie « micro-ondes » (lot 10) : les chiffres entrent par la droite, sans « : »
 // (absent du pavé numérique d'Android). 1 → 0:01, 13 → 0:13, 130 → 1:30.
 

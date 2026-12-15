@@ -5,6 +5,8 @@ import { ChevronIcon } from '../components/icons'
 import { Screen } from '../components/Screen'
 import { useNow } from '../components/useNow'
 import { lastExportText, needsBackupReminder } from '../data/backup'
+import { toDay } from '../data/dates'
+import { cardYears, storyYear } from '../data/yearRecapAccess'
 import { useCategories, useLastExportAt } from '../data/hooks'
 import { isCategoryActive } from '../data/categories'
 import { labels } from '../labels'
@@ -17,9 +19,33 @@ export function MoreScreen() {
   const now = useNow(60_000)
   const [video, setVideo] = useState(false)
   const categories = useCategories()
+  // Lot 35 : story de l'année en décembre et janvier, puis seulement la fiche de chaque année.
+  const day = toDay(now)
+  const story = storyYear(day)
+  const cards = cardYears(day)
   return (
     <Screen title={labels.tabs.more}>
       <ul>
+        {story !== null && (
+          <li>
+            <Link to={`/liszt/${story}`} className={row}>
+              {labels.yearRecap.moreRow(story)}
+              <span className="text-muted">
+                <ChevronIcon />
+              </span>
+            </Link>
+          </li>
+        )}
+        {cards.map((year) => (
+          <li key={year}>
+            <Link to={`/liszt/${year}/fiche`} className={row}>
+              {labels.yearRecap.moreCardRow(year)}
+              <span className="text-muted">
+                <ChevronIcon />
+              </span>
+            </Link>
+          </li>
+        ))}
         <li>
           <Link to="/plus/sauvegarde" className={row}>
             <span className="flex items-center gap-2">

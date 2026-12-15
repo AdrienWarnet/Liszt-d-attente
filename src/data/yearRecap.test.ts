@@ -111,7 +111,13 @@ describe('Liszt de l’année (lot 34) : base vide et année', () => {
     const before = await getYearRecap(2025, NOW())
     expect(before.end).toBe('2025-12-31')
     expect(before.total?.sec).toBe(40 * MIN)
-    expect(before.days).toEqual({ played: 1, since: '2025-12-31', span: 1, longestStreak: 1 })
+    expect(before.days).toEqual({
+      played: 1,
+      since: '2025-12-31',
+      span: 1,
+      longestStreak: 1,
+      playedDays: ['2025-12-31'],
+    })
 
     const next = await getYearRecap(2027, NOW())
     expect(next.total).toBeNull()
@@ -145,7 +151,13 @@ describe('Liszt de l’année : temps total et jours', () => {
 
     const recap = await getYearRecap(2026, NOW())
     expect(recap.total).toEqual({ sec: 85 * MIN, comparison: { piece: 'bach', count: 42 } })
-    expect(recap.days).toEqual({ played: 4, since: '2026-12-02', span: 14, longestStreak: 3 })
+    expect(recap.days).toEqual({
+      played: 4,
+      since: '2026-12-02',
+      span: 14,
+      longestStreak: 3,
+      playedDays: ['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-12'],
+    })
   })
 })
 
