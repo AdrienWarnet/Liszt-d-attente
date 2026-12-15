@@ -7,6 +7,7 @@ import { addManualEntry } from '../data/sessions'
 import type { YearRecap } from '../data/yearRecap'
 import { labels } from '../labels'
 import { clearDb, renderApp } from '../test/renderApp'
+import { cardRows } from './yearRecap/drawYearCard'
 import { FIRST_YEAR, storySlides } from './yearRecap/slides'
 
 const L = labels.yearRecap
@@ -44,6 +45,23 @@ describe('Liszt de l’année (lot 35) : écrans affichés', () => {
   })
 })
 
+describe('Liszt de l’année : fiche récap', () => {
+  it('lignes de la fiche sans les stats vides', () => {
+    expect(cardRows(emptyRecap(2027))).toEqual([])
+    const recap: YearRecap = {
+      ...emptyRecap(2027),
+      total: { sec: 3 * 3600, comparison: null },
+      days: { played: 31, since: '2027-11-08', span: 38, longestStreak: 10 },
+      records: { longestSession: null, bestDay: { sec: 3600, day: '2027-11-08' } },
+    }
+    expect(cardRows(recap)).toEqual([
+      { label: L.card.total, value: '3:00' },
+      { label: L.card.days, value: L.card.daysValue(31, 38) },
+      { label: L.card.streak, value: L.card.streakValue(10) },
+    ])
+  })
+})
+
 describe('Liszt de l’année : story', () => {
   it('toucher pour avancer et revenir ; le dernier écran ferme la story', async () => {
     const user = userEvent.setup()
@@ -59,18 +77,23 @@ describe('Liszt de l’année : story', () => {
     expect(
       await screen.findByText(year === FIRST_YEAR ? L.intro.firstYear(year) : L.intro.year(year)),
     ).toBeInTheDocument()
-    // intro, total, jours, top projets, projet n°1, records, budget
-    expect(screen.getByRole('list', { name: L.step(1, 7) })).toBeInTheDocument()
+    // intro, total, jours, top projets, projet n°1, records, budget, fiche
+    expect(screen.getByRole('list', { name: L.step(1, 8) })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: L.next }))
     expect(await screen.findByText('1:00')).toBeInTheDocument()
     expect(screen.getByText(L.total.bach('30'))).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: L.previous }))
-    expect(screen.getByRole('list', { name: L.step(1, 7) })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: L.step(1, 8) })).toBeInTheDocument()
 
     for (let i = 0; i < 6; i++) await user.click(screen.getByRole('button', { name: L.next }))
     expect(screen.getByText(L.budget.aboveTotal('0:30'))).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: L.next }))
+    expect(screen.getByText(L.card.title)).toBeInTheDocument()
+    // Version claire ou sombre au choix (thème clair au départ dans les tests).
+    await user.click(screen.getByRole('button', { name: L.card.toDark }))
+    expect(screen.getByRole('button', { name: L.card.toLight })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: L.next }))
     expect(screen.queryByRole('dialog', { name: L.story })).not.toBeInTheDocument()
   })

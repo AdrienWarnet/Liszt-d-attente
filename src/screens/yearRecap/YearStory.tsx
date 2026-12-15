@@ -6,6 +6,7 @@ import { formatDuration } from '../../data/durations'
 import { useYearRecap } from '../../data/hooks'
 import type { YearRecap } from '../../data/yearRecap'
 import { labels } from '../../labels'
+import { YearCard } from './YearCard'
 import { FIRST_YEAR, storySlides, type SlideKind } from './slides'
 
 const L = labels.yearRecap
@@ -289,6 +290,8 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
         </>
       )
     }
+    case 'card':
+      return <YearCard recap={recap} />
     case 'feedbacks': {
       const f = recap.feedbacks!
       return (

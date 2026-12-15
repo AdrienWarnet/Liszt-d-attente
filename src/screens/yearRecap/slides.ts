@@ -19,6 +19,8 @@ export type SlideKind =
   | 'budget'
   | 'personality'
   | 'feedbacks'
+  /** Fiche récap enregistrable en image (dès qu'il y a du temps). */
+  | 'card'
 
 export function storySlides(recap: YearRecap): SlideKind[] {
   const show: Record<SlideKind, boolean> = {
@@ -34,6 +36,7 @@ export function storySlides(recap: YearRecap): SlideKind[] {
     budget: recap.budget !== null,
     personality: recap.personality !== null,
     feedbacks: recap.feedbacks !== null,
+    card: recap.total !== null,
   }
   return (Object.keys(show) as SlideKind[]).filter((k) => show[k])
 }
