@@ -75,7 +75,7 @@ export function Staff({ top }: { top: string }) {
     >
       <svg
         viewBox={`0 0 ${STAFF_W * 2} 120`}
-        className="story-staff h-[120px] w-[1600px] max-w-none text-white/45"
+        className="story-staff h-[120px] w-[1600px] max-w-none text-story-ivory/45"
         stroke="currentColor"
         fill="none"
       >
@@ -248,12 +248,29 @@ export function DaysKeyboard({
           {row.map((day, i) => (
             <span
               key={day}
-              className={`story-key ${keyHeight} flex-1 rounded-b-md ${played.has(day) ? 'bg-white' : 'bg-white/20'}`}
+              className={`story-key ${keyHeight} flex-1 rounded-b-md ${played.has(day) ? 'bg-story-ivory' : 'bg-story-ivory/20'}`}
               style={{ ...delay((r * perRow + i) * stagger), maxWidth: 18 }}
             />
           ))}
         </div>
       ))}
     </div>
+  )
+}
+
+// ---------- Grain ----------
+
+const GRAIN = `url("data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.55 0"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>',
+)}")`
+
+/** Léger grain de papier sur toute la story (rendu moins numérique). */
+export function Grain() {
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 opacity-30 mix-blend-soft-light"
+      style={{ backgroundImage: GRAIN }}
+      aria-hidden="true"
+    />
   )
 }

@@ -30,6 +30,19 @@
   --color-c10: #b39ae6;
   --color-c11: #4cb0e6;
 
+  /* Lot 35 : « Liszt de l'année », palette chaude d'atelier de piano (identique en clair et en sombre). */
+  --color-story-felt: #2e5e4e;
+  --color-story-walnut: #6b4a35;
+  --color-story-slate: #34495a;
+  --color-story-moss: #556237;
+  --color-story-brass: #8c6424;
+  --color-story-plum: #5b3a4e;
+  --color-story-ivory: #f6f0e3;
+  --color-story-honey: #d8b26a;
+  --color-story-sand: #d9c6a0;
+  --color-story-sage: #a9bfa6;
+  --color-story-clay: #d6a99a;
+
   --font-sans: 'Manrope', system-ui, sans-serif;
   --font-serif: 'Instrument Serif', Georgia, serif;
 }

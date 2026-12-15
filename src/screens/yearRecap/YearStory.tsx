@@ -8,7 +8,7 @@ import type { YearRecap } from '../../data/yearRecap'
 import { labels } from '../../labels'
 import { markYearRecapSeen } from '../../data/yearRecapAccess'
 import { delay, useCountUp } from './motion'
-import { DaysKeyboard, SlideArt, Staff } from './StoryArt'
+import { DaysKeyboard, Grain, SlideArt, Staff } from './StoryArt'
 import { YearCard } from './YearCard'
 import { FIRST_YEAR, storySlides, type SlideKind } from './slides'
 
@@ -16,23 +16,23 @@ const L = labels.yearRecap
 const count = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
 
 /**
- * Couleurs de chaque écran (couleurs de projet) : fond assez foncé pour un texte blanc, figure
- * dans une couleur voisine ; hauteur de la portée qui défile (`null` = pas de portée).
+ * Couleurs de chaque écran (palette chaude, tokens `story-*`) : fond assez foncé pour un texte
+ * ivoire, figure dans un ton clair voisin ; hauteur de la portée qui défile (`null` = pas de portée).
  */
 const LOOK: Record<SlideKind, { bg: string; art: string; staff: string | null }> = {
-  intro: { bg: 'bg-c9', art: 'text-c11', staff: '24%' },
-  total: { bg: 'bg-c1', art: 'text-c9', staff: '13%' },
-  days: { bg: 'bg-c3', art: 'text-c10', staff: '84%' },
-  topProjects: { bg: 'bg-c6', art: 'text-c9', staff: '12%' },
-  topProject: { bg: 'bg-c5', art: 'text-c3', staff: '74%' },
-  categories: { bg: 'bg-c2', art: 'text-c7', staff: '12%' },
-  moments: { bg: 'bg-c9', art: 'text-c11', staff: '12%' },
-  records: { bg: 'bg-c0', art: 'text-c11', staff: '13%' },
-  goals: { bg: 'bg-c6', art: 'text-c7', staff: '76%' },
-  budget: { bg: 'bg-c1', art: 'text-c4', staff: '76%' },
-  personality: { bg: 'bg-c3', art: 'text-c10', staff: '12%' },
-  feedbacks: { bg: 'bg-c5', art: 'text-c1', staff: '76%' },
-  card: { bg: 'bg-c9', art: 'text-c11', staff: null },
+  intro: { bg: 'bg-story-felt', art: 'text-story-honey', staff: '24%' },
+  total: { bg: 'bg-story-walnut', art: 'text-story-honey', staff: '13%' },
+  days: { bg: 'bg-story-slate', art: 'text-story-sage', staff: '84%' },
+  topProjects: { bg: 'bg-story-moss', art: 'text-story-sand', staff: '12%' },
+  topProject: { bg: 'bg-story-plum', art: 'text-story-clay', staff: '74%' },
+  categories: { bg: 'bg-story-brass', art: 'text-story-ivory', staff: '12%' },
+  moments: { bg: 'bg-story-felt', art: 'text-story-honey', staff: '12%' },
+  records: { bg: 'bg-story-walnut', art: 'text-story-sand', staff: '13%' },
+  goals: { bg: 'bg-story-moss', art: 'text-story-sage', staff: '76%' },
+  budget: { bg: 'bg-story-brass', art: 'text-story-sand', staff: '76%' },
+  personality: { bg: 'bg-story-plum', art: 'text-story-clay', staff: '12%' },
+  feedbacks: { bg: 'bg-story-slate', art: 'text-story-honey', staff: '76%' },
+  card: { bg: 'bg-story-felt', art: 'text-story-honey', staff: null },
 }
 
 /**
@@ -80,17 +80,18 @@ export function YearStory({
   }, [kind, cardOnly, year])
   return createPortal(
     <div
-      className={`fixed inset-0 z-30 flex flex-col overflow-hidden text-white transition-colors duration-500 ${kind ? LOOK[kind].bg : 'bg-c9'}`}
+      className={`fixed inset-0 z-30 flex flex-col overflow-hidden text-story-ivory transition-colors duration-500 ${kind ? LOOK[kind].bg : 'bg-story-felt'}`}
       role="dialog"
       aria-modal="true"
       aria-label={L.story}
     >
+      <Grain />
       <div className="relative z-10 flex items-center gap-3 px-3 pt-[calc(env(safe-area-inset-top)+10px)]">
         <ol className="flex flex-1 gap-1" aria-label={L.step(index + 1, slides.length)}>
           {slides.map((s, i) => (
             <li
               key={s}
-              className={`h-1 flex-1 rounded-full ${i <= index ? 'bg-white' : 'bg-white/35'}`}
+              className={`h-1 flex-1 rounded-full ${i <= index ? 'bg-story-ivory' : 'bg-story-ivory/35'}`}
             />
           ))}
         </ol>
@@ -116,7 +117,7 @@ export function YearStory({
             <Slide kind={kind} recap={recap} />
           </section>
           {index === 0 && (
-            <p className="absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+24px)] text-center text-sm text-white/80">
+            <p className="absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+24px)] text-center text-sm text-story-ivory/80">
               {L.tapHint}
             </p>
           )}
@@ -167,7 +168,7 @@ function Line({
 }) {
   return (
     <p
-      className={`story-rise text-xl text-balance ${strong ? 'font-bold' : 'text-white/90'}`}
+      className={`story-rise text-xl text-balance ${strong ? 'font-bold' : 'text-story-ivory/90'}`}
       style={delay(d)}
     >
       {children}
@@ -185,7 +186,7 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
     case 'intro':
       return (
         <>
-          <p className="story-rise text-lg font-semibold text-white/85">{L.name}</p>
+          <p className="story-rise text-lg font-semibold text-story-ivory/85">{L.name}</p>
           <p
             className="story-rise font-serif text-[3.25rem] leading-[1.05] text-balance"
             style={delay(200)}
@@ -245,10 +246,10 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
                 <p className="flex items-baseline gap-3 text-xl">
                   <span className="w-6 shrink-0 text-2xl font-extrabold tabular-nums">{i + 1}</span>
                   <span className="min-w-0 flex-1 truncate font-bold">{p.project.name}</span>
-                  <span className="shrink-0 tabular-nums text-white/90">{p.percent} %</span>
+                  <span className="shrink-0 tabular-nums text-story-ivory/90">{p.percent} %</span>
                 </p>
                 <span
-                  className="story-grow mt-1.5 ml-9 block h-2 rounded-full bg-white/85"
+                  className="story-grow mt-1.5 ml-9 block h-2 rounded-full bg-story-ivory/85"
                   style={{
                     ...delay(350 + i * 120),
                     width: `calc((100% - 2.25rem) * ${p.sec / recap.topProjects![0].sec})`,
@@ -306,16 +307,16 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
               return (
                 <li key={k} className="flex h-full flex-1 flex-col justify-end text-center">
                   <span
-                    className={`story-rise text-lg tabular-nums ${fav ? 'font-bold' : 'text-white/85'}`}
+                    className={`story-rise text-lg tabular-nums ${fav ? 'font-bold' : 'text-story-ivory/85'}`}
                     style={delay(500 + i * 150)}
                   >
                     {m.percent[k]} %
                   </span>
                   <span
-                    className={`story-rise-up mt-1 block rounded-t-xl ${fav ? 'bg-white' : 'bg-white/35'}`}
+                    className={`story-rise-up mt-1 block rounded-t-xl ${fav ? 'bg-story-ivory' : 'bg-story-ivory/35'}`}
                     style={{ ...delay(300 + i * 150), height: `${(m.percent[k] / top) * 70}%` }}
                   />
-                  <span className={`mt-2 text-base ${fav ? 'font-bold' : 'text-white/85'}`}>
+                  <span className={`mt-2 text-base ${fav ? 'font-bold' : 'text-story-ivory/85'}`}>
                     {L.moments.short[k]}
                   </span>
                 </li>
@@ -389,7 +390,7 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
             {p.traits.map((t, i) => (
               <li key={t.kind} className="story-rise" style={delay(500 + i * 200)}>
                 <p className="text-xl font-bold">{L.personality.traits[t.kind]}</p>
-                <p className="text-lg text-white/90">
+                <p className="text-lg text-story-ivory/90">
                   {t.kind === 'streak'
                     ? L.personality.streak(t.days)
                     : t.kind === 'marathon'
@@ -423,11 +424,11 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
 function Record({ label, sec, day, d }: { label: string; sec: number; day: string; d: number }) {
   return (
     <div className="story-rise" style={delay(d)}>
-      <p className="text-lg text-white/90">{label}</p>
+      <p className="text-lg text-story-ivory/90">{label}</p>
       <p className="text-5xl font-extrabold tabular-nums">
         <CountedDuration sec={sec} />
       </p>
-      <p className="text-lg text-white/90">{L.records.on(formatDayMonth(day))}</p>
+      <p className="text-lg text-story-ivory/90">{L.records.on(formatDayMonth(day))}</p>
     </div>
   )
 }

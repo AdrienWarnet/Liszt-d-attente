@@ -53,7 +53,7 @@ export function YearCard({ recap }: { recap: YearRecap }) {
         <button
           type="button"
           onClick={() => setDark(!dark)}
-          className={`${button} border border-white/70 text-white`}
+          className={`${button} border border-story-ivory/70 text-story-ivory`}
         >
           {dark ? L.toLight : L.toDark}
         </button>
@@ -61,7 +61,7 @@ export function YearCard({ recap }: { recap: YearRecap }) {
           type="button"
           onClick={save}
           disabled={!image}
-          className={`${button} bg-white text-c9 disabled:opacity-60`}
+          className={`${button} bg-story-ivory text-story-felt disabled:opacity-60`}
         >
           {L.save}
         </button>
