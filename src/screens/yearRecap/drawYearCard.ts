@@ -1,4 +1,4 @@
-import { formatDuration } from '../../data/durations'
+import { formatDurationHours } from '../../data/durations'
 import type { YearRecap } from '../../data/yearRecap'
 import { labels } from '../../labels'
 
@@ -38,7 +38,7 @@ export interface CardRow {
 /** Lignes de la fiche, sans les stats vides (pas de tâche : décision PO du 15/12/2026). */
 export function cardRows(recap: YearRecap): CardRow[] {
   const rows: (CardRow | null)[] = [
-    recap.total && { label: L.card.total, value: formatDuration(recap.total.sec) },
+    recap.total && { label: L.card.total, value: formatDurationHours(recap.total.sec) },
     recap.days && {
       label: L.card.days,
       value: L.card.daysValue(recap.days.played, recap.days.span),
@@ -50,7 +50,7 @@ export function cardRows(recap: YearRecap): CardRow[] {
     },
     recap.moments && { label: L.card.moment, value: L.moments.names[recap.moments.favorite] },
     recap.records?.longestSession
-      ? { label: L.card.record, value: formatDuration(recap.records.longestSession.sec) }
+      ? { label: L.card.record, value: formatDurationHours(recap.records.longestSession.sec) }
       : null,
     recap.personality && {
       label: L.card.personality,

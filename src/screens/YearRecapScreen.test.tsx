@@ -59,7 +59,7 @@ describe('Liszt de l’année : fiche récap', () => {
       records: { longestSession: null, bestDay: { sec: 3600, day: '2027-11-08' } },
     }
     expect(cardRows(recap)).toEqual([
-      { label: L.card.total, value: '3:00' },
+      { label: L.card.total, value: '3h00' },
       { label: L.card.days, value: L.card.daysValue(31, 38) },
       { label: L.card.streak, value: L.card.streakValue(10) },
     ])
@@ -97,14 +97,14 @@ describe('Liszt de l’année : story', () => {
     expect(screen.getByText(L.tapHint)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: L.next }))
-    expect(await screen.findByText('1:00')).toBeInTheDocument()
+    expect(await screen.findByText('1h00')).toBeInTheDocument()
     expect(screen.getByText(L.total.bach('30'))).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: L.previous }))
     expect(screen.getByRole('list', { name: L.step(1, 8) })).toBeInTheDocument()
 
     for (let i = 0; i < 6; i++) await user.click(screen.getByRole('button', { name: L.next }))
-    expect(screen.getByText(L.budget.aboveTotal('0:30'))).toBeInTheDocument()
+    expect(screen.getByText(L.budget.aboveTotal('0h30'))).toBeInTheDocument()
     expect(readYearRecapState().seen).toEqual([])
     await user.click(screen.getByRole('button', { name: L.next }))
     expect(screen.getByText(L.card.title)).toBeInTheDocument()

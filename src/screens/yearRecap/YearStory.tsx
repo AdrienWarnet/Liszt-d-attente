@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CloseIcon } from '../../components/icons'
 import { formatDayMonth } from '../../data/dates'
-import { formatDuration } from '../../data/durations'
+import { formatDurationHours } from '../../data/durations'
 import { useYearRecap } from '../../data/hooks'
 import type { YearRecap } from '../../data/yearRecap'
 import { labels } from '../../labels'
@@ -178,7 +178,7 @@ function Line({
 
 /** Durée qui compte de 0:00 jusqu'à sa valeur. */
 function CountedDuration({ sec }: { sec: number }) {
-  return <>{formatDuration(useCountUp(sec))}</>
+  return <>{formatDurationHours(useCountUp(sec))}</>
 }
 
 function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
@@ -271,7 +271,7 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
           >
             {p.project.name}
           </p>
-          <Line strong>{L.topProject.share(formatDuration(p.sec), p.percent)}</Line>
+          <Line strong>{L.topProject.share(formatDurationHours(p.sec), p.percent)}</Line>
           {p.sessions > 0 && <Line>{L.topProject.sessions(p.sessions)}</Line>}
         </>
       )
@@ -369,7 +369,7 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
             style={delay(150)}
           >
             {b.kind === 'aboveTotal'
-              ? L.budget.aboveTotal(formatDuration(b.aboveSec))
+              ? L.budget.aboveTotal(formatDurationHours(b.aboveSec))
               : L.budget.daysAbove(b.daysAbove, b.budgetDays)}
           </p>
         </>
@@ -394,7 +394,7 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
                   {t.kind === 'streak'
                     ? L.personality.streak(t.days)
                     : t.kind === 'marathon'
-                      ? L.personality.marathon(formatDuration(t.averageSessionSec))
+                      ? L.personality.marathon(formatDurationHours(t.averageSessionSec))
                       : t.kind === 'obsession'
                         ? L.personality.obsession(t.project.name, t.percent)
                         : L.personality.explorer(t.projects)}
