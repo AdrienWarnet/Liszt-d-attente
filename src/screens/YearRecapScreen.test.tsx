@@ -55,7 +55,7 @@ describe('Liszt de l’année : fiche récap', () => {
     const recap: YearRecap = {
       ...emptyRecap(2027),
       total: { sec: 3 * 3600, comparison: null },
-      days: { played: 31, since: '2027-11-08', span: 38, longestStreak: 10 },
+      days: { played: 31, since: '2027-11-08', span: 38, longestStreak: 10, playedDays: [] },
       records: { longestSession: null, bestDay: { sec: 3600, day: '2027-11-08' } },
     }
     expect(cardRows(recap)).toEqual([

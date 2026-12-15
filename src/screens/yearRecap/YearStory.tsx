@@ -7,14 +7,33 @@ import { useYearRecap } from '../../data/hooks'
 import type { YearRecap } from '../../data/yearRecap'
 import { labels } from '../../labels'
 import { markYearRecapSeen } from '../../data/yearRecapAccess'
+import { delay, useCountUp } from './motion'
+import { DaysKeyboard, SlideArt, Staff } from './StoryArt'
 import { YearCard } from './YearCard'
 import { FIRST_YEAR, storySlides, type SlideKind } from './slides'
 
 const L = labels.yearRecap
 const count = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
 
-/** Fond vif de chaque écran (couleurs de projet assez foncées pour un texte blanc). */
-const BACKGROUNDS = ['bg-c9', 'bg-c1', 'bg-c3', 'bg-c6', 'bg-c5', 'bg-c0', 'bg-c2']
+/**
+ * Couleurs de chaque écran (couleurs de projet) : fond assez foncé pour un texte blanc, figure
+ * dans une couleur voisine ; hauteur de la portée qui défile (`null` = pas de portée).
+ */
+const LOOK: Record<SlideKind, { bg: string; art: string; staff: string | null }> = {
+  intro: { bg: 'bg-c9', art: 'text-c11', staff: '24%' },
+  total: { bg: 'bg-c1', art: 'text-c9', staff: '13%' },
+  days: { bg: 'bg-c3', art: 'text-c10', staff: '84%' },
+  topProjects: { bg: 'bg-c6', art: 'text-c9', staff: '12%' },
+  topProject: { bg: 'bg-c5', art: 'text-c3', staff: '74%' },
+  categories: { bg: 'bg-c2', art: 'text-c7', staff: '12%' },
+  moments: { bg: 'bg-c9', art: 'text-c11', staff: '12%' },
+  records: { bg: 'bg-c0', art: 'text-c11', staff: '13%' },
+  goals: { bg: 'bg-c6', art: 'text-c7', staff: '76%' },
+  budget: { bg: 'bg-c1', art: 'text-c4', staff: '76%' },
+  personality: { bg: 'bg-c3', art: 'text-c10', staff: '12%' },
+  feedbacks: { bg: 'bg-c5', art: 'text-c1', staff: '76%' },
+  card: { bg: 'bg-c9', art: 'text-c11', staff: null },
+}
 
 /**
  * « Liszt de l'année » : écrans plein écran, toucher à droite pour avancer, à gauche pour revenir.
@@ -61,7 +80,7 @@ export function YearStory({
   }, [kind, cardOnly, year])
   return createPortal(
     <div
-      className={`fixed inset-0 z-30 flex flex-col text-white transition-colors duration-300 ${BACKGROUNDS[index % BACKGROUNDS.length]}`}
+      className={`fixed inset-0 z-30 flex flex-col overflow-hidden text-white transition-colors duration-500 ${kind ? LOOK[kind].bg : 'bg-c9'}`}
       role="dialog"
       aria-modal="true"
       aria-label={L.story}
@@ -86,7 +105,14 @@ export function YearStory({
       </div>
       {recap && kind && (
         <>
-          <section className="flex flex-1 flex-col justify-center gap-4 px-7 pb-16">
+          {LOOK[kind].staff && <Staff top={LOOK[kind].staff} />}
+          <div key={`art-${index}`} className={LOOK[kind].art}>
+            <SlideArt kind={kind} />
+          </div>
+          <section
+            key={index}
+            className="relative flex flex-1 flex-col justify-center gap-4 px-7 pb-16"
+          >
             <Slide kind={kind} recap={recap} />
           </section>
           {index === 0 && (
@@ -114,21 +140,44 @@ export function YearStory({
 }
 
 function Title({ children }: { children: ReactNode }) {
-  return <h2 className="font-serif text-[2rem] leading-tight text-balance">{children}</h2>
+  return (
+    <h2 className="story-rise font-serif text-[2rem] leading-tight text-balance">{children}</h2>
+  )
 }
 
-function Big({ children }: { children: ReactNode }) {
+function Big({ children, d = 150 }: { children: ReactNode; d?: number }) {
   return (
-    <p className="text-[4rem] leading-none font-extrabold tracking-tight tabular-nums text-balance">
+    <p
+      className="story-rise text-[4rem] leading-none font-extrabold tracking-tight tabular-nums text-balance"
+      style={delay(d)}
+    >
       {children}
     </p>
   )
 }
 
-function Line({ children, strong }: { children: ReactNode; strong?: boolean }) {
+function Line({
+  children,
+  strong,
+  d = 450,
+}: {
+  children: ReactNode
+  strong?: boolean
+  d?: number
+}) {
   return (
-    <p className={`text-xl text-balance ${strong ? 'font-bold' : 'text-white/90'}`}>{children}</p>
+    <p
+      className={`story-rise text-xl text-balance ${strong ? 'font-bold' : 'text-white/90'}`}
+      style={delay(d)}
+    >
+      {children}
+    </p>
   )
+}
+
+/** Durée qui compte de 0:00 jusqu'à sa valeur. */
+function CountedDuration({ sec }: { sec: number }) {
+  return <>{formatDuration(useCountUp(sec))}</>
 }
 
 function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
@@ -136,8 +185,11 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
     case 'intro':
       return (
         <>
-          <p className="text-lg font-semibold text-white/85">{L.name}</p>
-          <p className="font-serif text-[3.25rem] leading-[1.05] text-balance">
+          <p className="story-rise text-lg font-semibold text-white/85">{L.name}</p>
+          <p
+            className="story-rise font-serif text-[3.25rem] leading-[1.05] text-balance"
+            style={delay(200)}
+          >
             {recap.year === FIRST_YEAR ? L.intro.firstYear(recap.year) : L.intro.year(recap.year)}
           </p>
         </>
@@ -147,10 +199,12 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
       return (
         <>
           <Title>{L.total.title}</Title>
-          <Big>{formatDuration(sec)}</Big>
+          <Big>
+            <CountedDuration sec={sec} />
+          </Big>
           <Line strong>{L.total.unit}</Line>
           {comparison && (
-            <Line>
+            <Line d={1300}>
               {comparison.piece === 'rachmaninov'
                 ? L.total.rachmaninov(count(comparison.count))
                 : L.total.bach(count(comparison.count))}
@@ -166,14 +220,17 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
         <>
           <Title>{firstYear ? L.days.workaholic : L.days.title}</Title>
           <Big>{L.days.count(d.played, d.span)}</Big>
-          <Line strong>{L.days.since(formatDayMonth(d.since))}</Line>
+          <Line strong d={300}>
+            {L.days.since(formatDayMonth(d.since))}
+          </Line>
+          <DaysKeyboard since={d.since} span={d.span} playedDays={d.playedDays} />
           {firstYear ? (
             <>
-              <Line>{L.days.pauses(d.span - d.played)}</Line>
-              <Line>{L.days.streak(d.longestStreak)}</Line>
+              <Line d={1100}>{L.days.pauses(d.span - d.played)}</Line>
+              <Line d={1250}>{L.days.streak(d.longestStreak)}</Line>
             </>
           ) : (
-            <Line>{L.days.longestStreak(d.longestStreak)}</Line>
+            <Line d={1100}>{L.days.longestStreak(d.longestStreak)}</Line>
           )}
         </>
       )
@@ -182,12 +239,21 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
       return (
         <>
           <Title>{L.topProjects.title}</Title>
-          <ol className="flex flex-col gap-3">
+          <ol className="flex flex-col gap-4">
             {recap.topProjects!.map((p, i) => (
-              <li key={p.project.id} className="flex items-baseline gap-3 text-xl">
-                <span className="w-6 shrink-0 text-2xl font-extrabold tabular-nums">{i + 1}</span>
-                <span className="min-w-0 flex-1 truncate font-bold">{p.project.name}</span>
-                <span className="shrink-0 tabular-nums text-white/90">{p.percent} %</span>
+              <li key={p.project.id} className="story-rise" style={delay(150 + i * 120)}>
+                <p className="flex items-baseline gap-3 text-xl">
+                  <span className="w-6 shrink-0 text-2xl font-extrabold tabular-nums">{i + 1}</span>
+                  <span className="min-w-0 flex-1 truncate font-bold">{p.project.name}</span>
+                  <span className="shrink-0 tabular-nums text-white/90">{p.percent} %</span>
+                </p>
+                <span
+                  className="story-grow mt-1.5 ml-9 block h-2 rounded-full bg-white/85"
+                  style={{
+                    ...delay(350 + i * 120),
+                    width: `calc((100% - 2.25rem) * ${p.sec / recap.topProjects![0].sec})`,
+                  }}
+                />
               </li>
             ))}
           </ol>
@@ -198,7 +264,10 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
       return (
         <>
           <Title>{L.topProject.title}</Title>
-          <p className="text-[2.75rem] leading-[1.05] font-extrabold text-balance">
+          <p
+            className="story-rise text-[2.75rem] leading-[1.05] font-extrabold text-balance"
+            style={delay(150)}
+          >
             {p.project.name}
           </p>
           <Line strong>{L.topProject.share(formatDuration(p.sec), p.percent)}</Line>
@@ -211,8 +280,12 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
         <>
           <Title>{L.categories.title}</Title>
           <ul className="flex flex-col gap-3">
-            {recap.categories!.map((c) => (
-              <li key={c.categoryId} className="flex items-baseline justify-between gap-3">
+            {recap.categories!.map((c, i) => (
+              <li
+                key={c.categoryId}
+                className="story-rise flex items-baseline justify-between gap-3"
+                style={delay(150 + i * 120)}
+              >
                 <span className="min-w-0 truncate text-2xl font-bold">{c.name}</span>
                 <span className="text-3xl font-extrabold tabular-nums">{c.percent} %</span>
               </li>
@@ -226,19 +299,31 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
         <>
           <Title>{L.moments.title}</Title>
           <Big>{L.moments.names[m.favorite]}</Big>
-          <ul className="flex flex-col gap-1">
-            {(['morning', 'afternoon', 'evening'] as const).map((k) => (
-              <li
-                key={k}
-                className={`flex justify-between text-xl tabular-nums ${k === m.favorite ? 'font-bold' : 'text-white/85'}`}
-              >
-                <span>{L.moments.short[k]}</span>
-                <span>{m.percent[k]} %</span>
-              </li>
-            ))}
+          <ul className="flex h-40 items-end gap-3">
+            {(['morning', 'afternoon', 'evening'] as const).map((k, i) => {
+              const top = Math.max(m.percent.morning, m.percent.afternoon, m.percent.evening)
+              const fav = k === m.favorite
+              return (
+                <li key={k} className="flex h-full flex-1 flex-col justify-end text-center">
+                  <span
+                    className={`story-rise text-lg tabular-nums ${fav ? 'font-bold' : 'text-white/85'}`}
+                    style={delay(500 + i * 150)}
+                  >
+                    {m.percent[k]} %
+                  </span>
+                  <span
+                    className={`story-rise-up mt-1 block rounded-t-xl ${fav ? 'bg-white' : 'bg-white/35'}`}
+                    style={{ ...delay(300 + i * 150), height: `${(m.percent[k] / top) * 70}%` }}
+                  />
+                  <span className={`mt-2 text-base ${fav ? 'font-bold' : 'text-white/85'}`}>
+                    {L.moments.short[k]}
+                  </span>
+                </li>
+              )
+            })}
           </ul>
           {recap.favoriteWeekday && (
-            <Line strong>
+            <Line strong d={900}>
               {L.moments.weekday(L.moments.weekdays[recap.favoriteWeekday.weekday])}
             </Line>
           )}
@@ -252,6 +337,7 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
           <Title>{L.records.title}</Title>
           {r.longestSession && (
             <Record
+              d={150}
               label={L.records.longestSession}
               sec={r.longestSession.sec}
               day={r.longestSession.day}
@@ -259,7 +345,7 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
           )}
           {/* Même journée que la plus longue session : une seule ligne. */}
           {!(r.longestSession?.day === r.bestDay.day && r.longestSession.sec === r.bestDay.sec) && (
-            <Record label={L.records.bestDay} sec={r.bestDay.sec} day={r.bestDay.day} />
+            <Record d={450} label={L.records.bestDay} sec={r.bestDay.sec} day={r.bestDay.day} />
           )}
         </>
       )
@@ -277,7 +363,10 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
       return (
         <>
           <Title>{L.budget.title}</Title>
-          <p className="text-[2.75rem] leading-[1.05] font-extrabold text-balance">
+          <p
+            className="story-rise text-[2.75rem] leading-[1.05] font-extrabold text-balance"
+            style={delay(150)}
+          >
             {b.kind === 'aboveTotal'
               ? L.budget.aboveTotal(formatDuration(b.aboveSec))
               : L.budget.daysAbove(b.daysAbove, b.budgetDays)}
@@ -290,12 +379,15 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
       return (
         <>
           <Title>{L.personality.title}</Title>
-          <p className="text-[2.75rem] leading-[1.05] font-extrabold text-balance">
+          <p
+            className="story-rise text-[2.75rem] leading-[1.05] font-extrabold text-balance"
+            style={delay(150)}
+          >
             {L.personality.titles[p.title]}
           </p>
           <ul className="mt-2 flex flex-col gap-3">
-            {p.traits.map((t) => (
-              <li key={t.kind}>
+            {p.traits.map((t, i) => (
+              <li key={t.kind} className="story-rise" style={delay(500 + i * 200)}>
                 <p className="text-xl font-bold">{L.personality.traits[t.kind]}</p>
                 <p className="text-lg text-white/90">
                   {t.kind === 'streak'
@@ -328,11 +420,13 @@ function Slide({ kind, recap }: { kind: SlideKind; recap: YearRecap }) {
   }
 }
 
-function Record({ label, sec, day }: { label: string; sec: number; day: string }) {
+function Record({ label, sec, day, d }: { label: string; sec: number; day: string; d: number }) {
   return (
-    <div>
+    <div className="story-rise" style={delay(d)}>
       <p className="text-lg text-white/90">{label}</p>
-      <p className="text-5xl font-extrabold tabular-nums">{formatDuration(sec)}</p>
+      <p className="text-5xl font-extrabold tabular-nums">
+        <CountedDuration sec={sec} />
+      </p>
       <p className="text-lg text-white/90">{L.records.on(formatDayMonth(day))}</p>
     </div>
   )
