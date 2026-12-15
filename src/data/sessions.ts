@@ -38,7 +38,7 @@ export function segmentsDuration(segments: readonly TimeSegment[], now: Timestam
 }
 
 /** `null` si la tâche n'a encore aucun temps dans la session (ni segment, ni correction). */
-function taskDuration(
+export function taskDuration(
   st: SessionTask,
   segments: readonly TimeSegment[],
   now: Timestamp,
