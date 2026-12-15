@@ -1,10 +1,11 @@
 import type { YearRecap } from '../../data/yearRecap'
+import { FIRST_RECAP_YEAR } from '../../data/yearRecapAccess'
 
 // Lot 35 : écrans de la story, du plus gros au plus précis. Un écran dont la stat est vide
 // est masqué.
 
 /** 1re année de l'app : intro « tes premières semaines », écran Jours « Bourreau de travail », pas d'écran Objectifs (décision PO du 15/12/2026). */
-export const FIRST_YEAR = 2026
+export const FIRST_YEAR = FIRST_RECAP_YEAR
 
 export type SlideKind =
   | 'intro'

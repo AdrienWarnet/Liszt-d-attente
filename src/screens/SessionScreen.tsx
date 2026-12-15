@@ -16,6 +16,7 @@ import { labels } from '../labels'
 import { AddTasksSheet } from './session/AddTasksSheet'
 import { DaySessions } from './day/DaySessions'
 import { DayWordBubble } from './session/DayWordBubble'
+import { YearRecapBubble } from './session/YearRecapBubble'
 import { RunningSession } from './session/RunningSession'
 
 const TODAY_LINE = 'today-line'
@@ -155,6 +156,7 @@ export function SessionScreen() {
 
   return (
     <Screen title={labels.tabs.session} subtitle={formatDayLabel(today())} hideBanner>
+      {current === null && <YearRecapBubble />}
       {current === null && <DayWordBubble />}
       {current === null && <IdleSession onStarted={setAdding} />}
       {current && <RunningSession session={current} onAddTasks={() => setAdding(current.id)} />}

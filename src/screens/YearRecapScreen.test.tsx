@@ -1,10 +1,11 @@
-import { screen } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../data/db'
 import { createProject, createSection, createTask } from '../data/projects'
 import { addManualEntry } from '../data/sessions'
 import type { YearRecap } from '../data/yearRecap'
+import { readYearRecapState } from '../data/yearRecapAccess'
 import { labels } from '../labels'
 import { clearDb, renderApp } from '../test/renderApp'
 import { cardRows } from './yearRecap/drawYearCard'
@@ -12,7 +13,10 @@ import { FIRST_YEAR, storySlides } from './yearRecap/slides'
 
 const L = labels.yearRecap
 
-beforeEach(clearDb)
+beforeEach(async () => {
+  await clearDb()
+  localStorage.clear()
+})
 
 const emptyRecap = (year: number): YearRecap => ({
   year,
@@ -62,23 +66,35 @@ describe('Liszt de l’année : fiche récap', () => {
   })
 })
 
-describe('Liszt de l’année : story', () => {
-  it('toucher pour avancer et revenir ; le dernier écran ferme la story', async () => {
-    const user = userEvent.setup()
-    const project = await createProject({ name: 'Widmung' })
-    const section = await createSection(project.id, 'A')
-    const task = await createTask(section.id, 'Mains seules')
-    const year = new Date().getFullYear()
-    const day = `${year}-01-01`
-    await addManualEntry(task.id, day, 3600)
-    await db.dailyBudgets.put({ day, durationSec: 1800 })
+const at = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(y, m - 1, d, 10).getTime()
+}
+const setToday = (day: string) => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(at(day))
+}
+afterEach(() => vi.useRealTimers())
 
-    renderApp(`/liszt/${year}`)
-    expect(
-      await screen.findByText(year === FIRST_YEAR ? L.intro.firstYear(year) : L.intro.year(year)),
-    ).toBeInTheDocument()
+async function playedOnce(day: string) {
+  const project = await createProject({ name: 'Widmung' })
+  const section = await createSection(project.id, 'A')
+  const task = await createTask(section.id, 'Mains seules')
+  await addManualEntry(task.id, day, 3600)
+  await db.dailyBudgets.put({ day, durationSec: 1800 })
+}
+
+describe('Liszt de l’année : story', () => {
+  it('toucher pour avancer et revenir ; arriver à la fiche = vu ; le dernier écran ferme', async () => {
+    setToday('2026-12-20')
+    const user = userEvent.setup()
+    await playedOnce('2026-12-01')
+
+    renderApp('/liszt/2026')
+    expect(await screen.findByText(L.intro.firstYear(2026))).toBeInTheDocument()
     // intro, total, jours, top projets, projet n°1, records, budget, fiche
     expect(screen.getByRole('list', { name: L.step(1, 8) })).toBeInTheDocument()
+    expect(screen.getByText(L.tapHint)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: L.next }))
     expect(await screen.findByText('1:00')).toBeInTheDocument()
@@ -89,8 +105,10 @@ describe('Liszt de l’année : story', () => {
 
     for (let i = 0; i < 6; i++) await user.click(screen.getByRole('button', { name: L.next }))
     expect(screen.getByText(L.budget.aboveTotal('0:30'))).toBeInTheDocument()
+    expect(readYearRecapState().seen).toEqual([])
     await user.click(screen.getByRole('button', { name: L.next }))
     expect(screen.getByText(L.card.title)).toBeInTheDocument()
+    expect(readYearRecapState().seen).toEqual([2026])
     // Version claire ou sombre au choix (thème clair au départ dans les tests).
     await user.click(screen.getByRole('button', { name: L.card.toDark }))
     expect(screen.getByRole('button', { name: L.card.toLight })).toBeInTheDocument()
@@ -99,9 +117,64 @@ describe('Liszt de l’année : story', () => {
   })
 
   it('bouton Fermer', async () => {
+    setToday('2026-12-20')
     const user = userEvent.setup()
-    renderApp(`/liszt/${new Date().getFullYear()}`)
+    renderApp('/liszt/2026')
     await user.click(await screen.findByRole('button', { name: L.close }))
     expect(screen.queryByRole('dialog', { name: L.story })).not.toBeInTheDocument()
+  })
+})
+
+describe('Liszt de l’année : accès', () => {
+  it('avant le 19/12/2026 : ni bulle, ni ligne dans Plus, l’adresse ramène à Plus', async () => {
+    setToday('2026-12-18')
+    await playedOnce('2026-12-01')
+    renderApp('/')
+    expect(await screen.findByRole('heading', { name: labels.tabs.session })).toBeInTheDocument()
+    expect(screen.queryByText(L.bubble)).not.toBeInTheDocument()
+    cleanup()
+
+    renderApp('/liszt/2026')
+    expect(await screen.findByRole('heading', { name: labels.tabs.more })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: L.moreRow(2026) })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: L.story })).not.toBeInTheDocument()
+  })
+
+  it('à partir du 19/12 : bulle sur Session (fermée pour la journée) et ligne dans Plus', async () => {
+    setToday('2026-12-19')
+    const user = userEvent.setup()
+    await playedOnce('2026-12-01')
+    renderApp('/')
+    await user.click(await screen.findByRole('button', { name: L.closeBubble }))
+    expect(screen.queryByText(L.bubble)).not.toBeInTheDocument()
+    expect(readYearRecapState().closedDay).toBe('2026-12-19')
+    cleanup()
+
+    setToday('2026-12-20')
+    renderApp('/')
+    await user.click(await screen.findByRole('link', { name: L.bubble }))
+    expect(await screen.findByText(L.intro.firstYear(2026))).toBeInTheDocument()
+    cleanup()
+
+    renderApp('/plus')
+    expect(await screen.findByRole('link', { name: L.moreRow(2026) })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/liszt\/2026$/),
+    )
+  })
+
+  it('après le 31 janvier : seulement la fiche de l’année, dans Plus', async () => {
+    setToday('2027-02-01')
+    const user = userEvent.setup()
+    await playedOnce('2026-12-01')
+    renderApp('/plus')
+    expect(screen.queryByRole('link', { name: L.moreRow(2026) })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('link', { name: L.moreCardRow(2026) }))
+    expect(await screen.findByText(L.card.title)).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: L.step(1, 1) })).toBeInTheDocument()
+    cleanup()
+
+    renderApp('/liszt/2026')
+    expect(await screen.findByRole('heading', { name: labels.tabs.more })).toBeInTheDocument()
   })
 })

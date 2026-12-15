@@ -717,6 +717,10 @@ export const labels = {
   yearRecap: {
     name: 'Liszt de l’année',
     story: 'Liszt de l’année, récap en écrans',
+    bubble: 'Ton année au piano est prête ♪',
+    closeBubble: 'Fermer pour aujourd’hui',
+    moreRow: (year: number) => `Liszt de l’année ${year}`,
+    moreCardRow: (year: number) => `Fiche de l’année ${year}`,
     close: 'Fermer',
     previous: 'Écran précédent',
     next: 'Écran suivant',

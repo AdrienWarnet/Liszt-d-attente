@@ -6,6 +6,7 @@ import { formatDuration } from '../../data/durations'
 import { useYearRecap } from '../../data/hooks'
 import type { YearRecap } from '../../data/yearRecap'
 import { labels } from '../../labels'
+import { markYearRecapSeen } from '../../data/yearRecapAccess'
 import { YearCard } from './YearCard'
 import { FIRST_YEAR, storySlides, type SlideKind } from './slides'
 
@@ -15,12 +16,29 @@ const count = (n: number) => new Intl.NumberFormat('fr-FR').format(n)
 /** Fond vif de chaque écran (couleurs de projet assez foncées pour un texte blanc). */
 const BACKGROUNDS = ['bg-c9', 'bg-c1', 'bg-c3', 'bg-c6', 'bg-c5', 'bg-c0', 'bg-c2']
 
-/** « Liszt de l'année » : écrans plein écran, toucher à droite pour avancer, à gauche pour revenir. */
-export function YearStory({ year, onClose }: { year: number; onClose: () => void }) {
+/**
+ * « Liszt de l'année » : écrans plein écran, toucher à droite pour avancer, à gauche pour revenir.
+ * `cardOnly` : seulement la fiche récap (après le 31 janvier).
+ */
+export function YearStory({
+  year,
+  cardOnly = false,
+  onClose,
+}: {
+  year: number
+  cardOnly?: boolean
+  onClose: () => void
+}) {
   const [drawValue] = useState(() => Math.random())
   const recap = useYearRecap(year, drawValue)
   const [index, setIndex] = useState(0)
-  const slides = recap ? storySlides(recap) : []
+  const slides: SlideKind[] = !recap
+    ? []
+    : cardOnly
+      ? recap.total
+        ? ['card']
+        : []
+      : storySlides(recap)
   const last = slides.length - 1
 
   const next = () => (index >= last ? onClose() : setIndex(index + 1))
@@ -37,6 +55,10 @@ export function YearStory({ year, onClose }: { year: number; onClose: () => void
   })
 
   const kind = slides[Math.min(index, last)]
+  // Arrivée jusqu'à la fiche = story vue : la bulle de Session ne revient plus.
+  useEffect(() => {
+    if (kind === 'card' && !cardOnly) markYearRecapSeen(year)
+  }, [kind, cardOnly, year])
   return createPortal(
     <div
       className={`fixed inset-0 z-30 flex flex-col text-white transition-colors duration-300 ${BACKGROUNDS[index % BACKGROUNDS.length]}`}

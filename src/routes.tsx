@@ -38,6 +38,7 @@ export const routes: RouteObject[] = [
       { path: 'plus/retours', element: <FeedbackScreen /> },
       { path: 'plus/categories', element: <CategoriesScreen /> },
       { path: 'liszt/:year', element: <YearRecapScreen /> },
+      { path: 'liszt/:year/fiche', element: <YearRecapScreen cardOnly /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },
