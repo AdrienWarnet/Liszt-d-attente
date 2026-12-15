@@ -24,6 +24,7 @@ import { getPeriodReport, getProjectPeriodReport } from './report'
 import type { Granularity, Period } from './period'
 import type { Day, Timestamp, WeekStart } from './types'
 import { getDayOverview, getDayPlan, getDayTasks, getWeekOverview } from './week'
+import { getYearRecap } from './yearRecap'
 
 // Hooks de lecture : se mettent à jour seuls quand la base change.
 // `undefined` = chargement en cours.
@@ -177,5 +178,14 @@ export function useGoalsReport(period: Period, now: Timestamp) {
   return useLiveQuery(
     () => getGoalsReport(period, now),
     [period.kind, period.start, period.end, now],
+  )
+}
+
+// Lot 35 : « Liszt de l'année ». `drawValue` : tirage du titre du soir, fixé à l'ouverture
+// (le titre ne change pas si la base bouge pendant la story).
+export function useYearRecap(year: number, drawValue: number) {
+  return useLiveQuery(
+    () => getYearRecap(year, Date.now(), { draw: () => drawValue }),
+    [year, drawValue],
   )
 }

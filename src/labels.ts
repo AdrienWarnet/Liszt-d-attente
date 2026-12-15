@@ -713,6 +713,95 @@ export const labels = {
     },
     recap: { waiting: 'En attente', done: 'Pris en compte', declined: 'Pas retenu' },
   },
+  // Lot 35 : « Liszt de l'année », récap annuel en stories plein écran.
+  yearRecap: {
+    name: 'Liszt de l’année',
+    story: 'Liszt de l’année, récap en écrans',
+    close: 'Fermer',
+    previous: 'Écran précédent',
+    next: 'Écran suivant',
+    tapHint: 'Touche l’écran pour avancer',
+    step: (i: number, n: number) => `Écran ${i} sur ${n}`,
+    intro: {
+      firstYear: (year: number) => `${year}, tes premières semaines sur Liszt d’attente`,
+      year: (year: number) => `Ton année ${year} au piano`,
+    },
+    total: {
+      title: 'Cette année, tu as passé',
+      unit: 'au piano',
+      rachmaninov: (count: string) => `Soit ${count} fois le 2e concerto pour piano de Rachmaninov`,
+      bach: (count: string) => `Soit ${count} fois le Prélude en do majeur de Bach`,
+    },
+    days: {
+      title: 'Tes jours au piano',
+      workaholic: 'Bourreau de travail',
+      count: (played: number, span: number) => `${played} jours sur ${span}`,
+      since: (day: string) => `depuis le ${day}`,
+      pauses: (n: number) =>
+        n === 0
+          ? 'pas un seul jour de pause'
+          : `seulement ${n} ${plural(n, 'jour', 'jours')} de pause`,
+      streak: (n: number) => `${n} ${plural(n, 'jour', 'jours')} d’affilée`,
+      longestStreak: (n: number) =>
+        `Plus longue série : ${n} ${plural(n, 'jour', 'jours')} d’affilée`,
+    },
+    topProjects: { title: 'Tes projets de l’année' },
+    topProject: {
+      title: 'Ton projet n°1',
+      share: (time: string, percent: number) => `${time} · ${percent} % de ton temps`,
+      sessions: (n: number) => `${n} ${plural(n, 'session', 'sessions')}`,
+    },
+    categories: { title: 'Tes catégories' },
+    moments: {
+      title: 'Ton moment préféré',
+      names: { morning: 'le matin', afternoon: 'l’après-midi', evening: 'le soir' },
+      short: { morning: 'Matin', afternoon: 'Après-midi', evening: 'Soir' },
+      weekday: (day: string) => `Ton jour préféré : le ${day}`,
+      weekdays: ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'],
+    },
+    records: {
+      title: 'Tes records',
+      longestSession: 'Plus longue session',
+      bestDay: 'Plus belle journée',
+      on: (day: string) => `le ${day}`,
+    },
+    goals: {
+      title: 'Tes objectifs',
+      count: (n: number) => `${n} ${plural(n, 'objectif atteint', 'objectifs atteints')}`,
+    },
+    budget: {
+      title: 'Ton budget',
+      aboveTotal: (time: string) => `${time} de plus que ton budget`,
+      daysAbove: (above: number, days: number) =>
+        `Budget dépassé ${above} ${plural(above, 'jour', 'jours')} sur ${days}`,
+    },
+    personality: {
+      title: 'Ta personnalité au piano',
+      titles: {
+        morning: 'Croissant-Czerny',
+        afternoon: 'Goûter en do majeur',
+        eveningNocturne: 'Nocturne en personne',
+        eveningOwl: 'Chouette du clavier',
+        noSchedule: 'Métronome sans horaires',
+      },
+      traits: {
+        streak: 'Métronome humain',
+        marathon: 'Marathonienne du Steinway',
+        obsession: 'Obsession douce',
+        explorer: 'Butineuse de morceaux',
+      },
+      streak: (n: number) => `${n} jours d’affilée au piano`,
+      marathon: (time: string) => `${time} par session en moyenne`,
+      obsession: (name: string, percent: number) => `${name} : ${percent} % de ton temps`,
+      explorer: (n: number) => `${n} projets travaillés cette année`,
+    },
+    feedbacks: {
+      title: 'Tes retours',
+      sent: (n: number) => `${n} ${plural(n, 'retour envoyé', 'retours envoyés')}`,
+      done: (n: number) => `${n} pris en compte`,
+      thanks: 'Merci, ils font avancer l’app',
+    },
+  },
   errors: {
     nameRequired: 'Donne un nom au projet.',
     categoryNameRequired: 'Donne un nom à la catégorie.',
