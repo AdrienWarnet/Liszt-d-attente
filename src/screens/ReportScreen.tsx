@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { WholeWeeks } from './report/WholeWeeks'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Bar } from '../components/Bar'
 import { FilterNote } from '../components/CategoryFilter'
@@ -14,7 +15,7 @@ import { isCategoryActive } from '../data/categories'
 import { today } from '../data/dates'
 import { formatDuration } from '../data/durations'
 import { useCategories, useGoalsReport, usePeriodReport } from '../data/hooks'
-import { granularityChoices, type Granularity } from '../data/period'
+import { granularityChoices, reportRange, type Granularity } from '../data/period'
 import type { ProjectColor } from '../data/projects'
 import type { PeriodReport } from '../data/report'
 import { useHiddenCategories } from '../data/reportFilter'
@@ -192,8 +193,10 @@ export function ReportScreen() {
   const categories = (useCategories() ?? []).filter(isCategoryActive)
   const [hiddenAll, setHidden] = useHiddenCategories()
   const hidden = hiddenAll.filter((id) => categories.some((c) => c.id === id))
-  const report = usePeriodReport(period, granularity, hidden, now)
-  const goals = useGoalsReport(period, now)
+  // Lot 36 : mois ou trimestre par semaine = semaines entières.
+  const range = reportRange(period, granularity)
+  const report = usePeriodReport(range, granularity, hidden, now)
+  const goals = useGoalsReport(range, now)
   const change = (s: PeriodState) => setParams(writePeriodState(s), { replace: true })
 
   return (
@@ -205,6 +208,7 @@ export function ReportScreen() {
         onChange={change}
         filter={{ categories, hidden, onChange: setHidden }}
       />
+      <WholeWeeks period={period} range={range} />
       <FilterNote categories={categories} hidden={hidden} note={labels.report.filter.note} />
       {report?.isEmpty && (
         <p className="px-2.5 py-10 text-center leading-normal text-muted">{labels.report.empty}</p>
@@ -212,7 +216,7 @@ export function ReportScreen() {
       {/* `key` : la sélection du graphique repart de la colonne par défaut quand la période change. */}
       {report && !report.isEmpty && (
         <Dashboard
-          key={`${period.start}-${period.end}-${granularity}`}
+          key={`${range.start}-${range.end}-${granularity}`}
           report={report}
           state={state}
           granularity={granularity}

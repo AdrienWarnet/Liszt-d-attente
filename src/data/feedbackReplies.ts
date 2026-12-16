@@ -29,6 +29,11 @@ export const FEEDBACK_REPLIES: Readonly<Record<string, FeedbackReply>> = {
     status: 'done',
     note: 'Merci, c’est noté',
   },
+  // Lot 36
+  '5e29999b-9794-4d51-9782-d29abe696ea6': {
+    status: 'done',
+    note: 'Fait : en mois par semaine, des semaines entières, chacune dans le mois de son jeudi',
+  },
 }
 
 /** État d'un retour, `null` s'il n'en a pas encore. */

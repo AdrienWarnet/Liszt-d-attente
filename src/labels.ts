@@ -587,6 +587,8 @@ export const labels = {
     noBudget: 'Budget non saisi.',
     liveNote: ' La session en cours est comptée en direct.',
     range: (from: string, to: string) => `Du ${from} au ${to}`,
+    /** Lot 36 : mois ou trimestre par semaine, semaines entières. */
+    wholeWeeks: (from: string, to: string) => `Semaines entières : du ${from} au ${to}`,
     // Lot 27 : périodes du Bilan.
     periods: {
       label: 'Période',
