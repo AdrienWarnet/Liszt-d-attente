@@ -13,7 +13,7 @@ export function YearRecapScreen({ cardOnly = false }: { cardOnly?: boolean }) {
   const location = useLocation()
   const year = Number(param)
   const day = today()
-  const open = storyYear(day) === year || (cardOnly && cardYears(day).includes(year))
+  const open = storyYear(Date.now()) === year || (cardOnly && cardYears(day).includes(year))
   if (!open) return <Navigate to="/plus" replace />
   const close = () =>
     location.key !== 'default' ? navigate(-1) : navigate('/plus', { replace: true })
