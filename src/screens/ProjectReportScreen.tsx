@@ -1,4 +1,6 @@
 import { useParams, useSearchParams } from 'react-router'
+import { WholeWeeks } from './report/WholeWeeks'
+import { reportRange } from '../data/period'
 import { FilterNote } from '../components/CategoryFilter'
 import { PeriodNav, PeriodPicker } from '../components/PeriodPicker'
 import { Screen } from '../components/Screen'
@@ -224,7 +226,9 @@ export function ProjectReportScreen() {
   const categories = (useCategories() ?? []).filter(isCategoryActive)
   const [hiddenAll] = useHiddenCategories()
   const hidden = hiddenAll.filter((h) => categories.some((c) => c.id === h))
-  const report = useProjectPeriodReport(id, requested, granularity, hidden, now)
+  // Lot 36 : mois ou trimestre par semaine = semaines entières.
+  const range = granularity ? reportRange(requested, granularity) : requested
+  const report = useProjectPeriodReport(id, range, granularity, hidden, now)
   const words = labels.report
   const write = (s: PeriodState, push = false) =>
     setParams(
@@ -232,7 +236,8 @@ export function ProjectReportScreen() {
       { replace: !push },
     )
 
-  const period = report?.period ?? requested
+  // La navigation ‹ › suit le mois choisi, pas les semaines entières.
+  const period = state.kind === 'all' ? (report?.period ?? requested) : requested
 
   return (
     <Screen
@@ -247,6 +252,7 @@ export function ProjectReportScreen() {
       ) : (
         <PeriodPicker kinds={KINDS} state={state} period={period} onChange={(s) => write(s)} />
       )}
+      <WholeWeeks period={requested} range={range} />
       <FilterNote categories={categories} hidden={hidden} note={words.filter.projectNote} />
       {report && (
         <>

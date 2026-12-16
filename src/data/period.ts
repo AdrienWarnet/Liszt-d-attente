@@ -113,6 +113,22 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const dayOfMonth = (day: Day) => Number(day.slice(8))
 const SPARSE_DAYS = new Set([1, 5, 10, 15, 20, 25, 30])
 
+/**
+ * Lot 36 (retour d'Adele) : jours couverts par le Bilan. Mois et trimestre « par semaine » :
+ * semaines entières (lundi → dimanche), chacune rangée dans le mois qui contient son jeudi,
+ * comme les objectifs par semaine ; ex. décembre 2026 = du 30 nov. au 3 janv. Sinon (et
+ * « par jour », « par mois ») : la période elle-même.
+ */
+export function reportRange(period: Period, granularity: Granularity): Period {
+  if (granularity !== 'week' || (period.kind !== 'month' && period.kind !== 'quarter'))
+    return period
+  const firstWeek = weekStart(period.start)
+  const start = addDays(firstWeek, 3) < period.start ? addDays(firstWeek, 7) : firstWeek
+  const lastWeek = weekStart(period.end)
+  const end = addDays(lastWeek, 3) > period.end ? addDays(lastWeek, -1) : addDays(lastWeek, 6)
+  return { ...period, start, end }
+}
+
 /** Colonnes de la période, coupées à ses bornes (une semaine à cheval sur deux mois est raccourcie). */
 export function periodColumns(period: Period, granularity: Granularity): PeriodColumn[] {
   const cols: PeriodColumn[] = []

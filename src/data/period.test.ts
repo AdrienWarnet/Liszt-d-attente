@@ -6,6 +6,7 @@ import {
   movePeriod,
   periodColumns,
   periodTitle,
+  reportRange,
   slidingPeriod,
 } from './period'
 
@@ -106,5 +107,33 @@ describe('barres au choix (lot 31)', () => {
       'month',
     ])
     expect(granularityChoices(customPeriod('2026-06-01', '2027-03-31'))).toEqual(['week', 'month'])
+  })
+})
+
+describe('Bilan : mois et trimestre par semaine en semaines entières (lot 36, retour d’Adele)', () => {
+  it('chaque semaine va au mois de son jeudi : pas de semaine coupée ni comptée deux fois', () => {
+    const nov = slidingPeriod('month', '2026-11-15')
+    const dec = slidingPeriod('month', '2026-12-15')
+    // 1er nov. = dimanche : sa semaine (jeudi 29 oct.) est en octobre. 30 nov. = lundi : jeudi 3 déc.
+    expect(span(reportRange(nov, 'week'))).toEqual(['2026-11-02', '2026-11-29'])
+    expect(span(reportRange(dec, 'week'))).toEqual(['2026-11-30', '2027-01-03'])
+    expect(periodColumns(reportRange(dec, 'week'), 'week').map((c) => c.label)).toEqual([
+      '30–6',
+      '7–13',
+      '14–20',
+      '21–27',
+      '28–3',
+    ])
+    expect(reportRange(dec, 'week').kind).toBe('month')
+  })
+
+  it('par jour, par mois, semaine, année, dates libres : la période telle quelle', () => {
+    const dec = slidingPeriod('month', '2026-12-15')
+    expect(reportRange(dec, 'day')).toEqual(dec)
+    const q4 = slidingPeriod('quarter', '2026-11-15')
+    expect(reportRange(q4, 'month')).toEqual(q4)
+    expect(span(reportRange(q4, 'week'))).toEqual(['2026-09-28', '2027-01-03'])
+    const free = customPeriod('2026-12-01', '2026-12-31')
+    expect(reportRange(free, 'week')).toEqual(free)
   })
 })

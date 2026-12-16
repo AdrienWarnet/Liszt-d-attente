@@ -108,10 +108,13 @@ describe('Écran Bilan par période (lot 27)', () => {
     expect(
       await screen.findByRole('region', { name: labels.report.byColumn.week }),
     ).toBeInTheDocument()
+    // Lot 36 : par semaine = semaines entières (jeudi dans le mois), dit sous le titre.
+    expect(screen.getByText(labels.report.wholeWeeks('2 nov.', '29 nov.'))).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: labels.report.granularity.day }))
     expect(
       await screen.findByRole('region', { name: labels.report.byColumn.day }),
     ).toBeInTheDocument()
+    expect(screen.queryByText(/Semaines entières/)).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: labels.report.periods.previous }))
     expect(screen.getByText('Octobre 2026')).toBeInTheDocument()
     expect(await screen.findByText(labels.report.empty)).toBeInTheDocument()
