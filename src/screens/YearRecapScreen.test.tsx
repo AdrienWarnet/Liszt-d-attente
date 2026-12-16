@@ -66,13 +66,13 @@ describe('Liszt de l’année : fiche récap', () => {
   })
 })
 
-const at = (day: string) => {
+const at = (day: string, hour = 10, minute = 0) => {
   const [y, m, d] = day.split('-').map(Number)
-  return new Date(y, m - 1, d, 10).getTime()
+  return new Date(y, m - 1, d, hour, minute).getTime()
 }
-const setToday = (day: string) => {
+const setToday = (day: string, hour = 10, minute = 0) => {
   vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(at(day))
+  vi.setSystemTime(at(day, hour, minute))
 }
 afterEach(() => vi.useRealTimers())
 
@@ -126,8 +126,8 @@ describe('Liszt de l’année : story', () => {
 })
 
 describe('Liszt de l’année : accès', () => {
-  it('avant le 19/12/2026 : ni bulle, ni ligne dans Plus, l’adresse ramène à Plus', async () => {
-    setToday('2026-12-18')
+  it('avant le 16/12/2026 à 23h30 : ni bulle, ni ligne dans Plus, l’adresse ramène à Plus', async () => {
+    setToday('2026-12-16', 23, 29)
     await playedOnce('2026-12-01')
     renderApp('/')
     expect(await screen.findByRole('heading', { name: labels.tabs.session })).toBeInTheDocument()
@@ -140,14 +140,14 @@ describe('Liszt de l’année : accès', () => {
     expect(screen.queryByRole('dialog', { name: L.story })).not.toBeInTheDocument()
   })
 
-  it('à partir du 19/12 : bulle sur Session (fermée pour la journée) et ligne dans Plus', async () => {
-    setToday('2026-12-19')
+  it('à partir du 16/12 à 23h30 : bulle sur Session (fermée pour la journée) et ligne dans Plus', async () => {
+    setToday('2026-12-16', 23, 30)
     const user = userEvent.setup()
     await playedOnce('2026-12-01')
     renderApp('/')
     await user.click(await screen.findByRole('button', { name: L.closeBubble }))
     expect(screen.queryByText(L.bubble)).not.toBeInTheDocument()
-    expect(readYearRecapState().closedDay).toBe('2026-12-19')
+    expect(readYearRecapState().closedDay).toBe('2026-12-16')
     cleanup()
 
     setToday('2026-12-20')

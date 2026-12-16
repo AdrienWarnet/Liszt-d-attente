@@ -21,7 +21,7 @@ export function MoreScreen() {
   const categories = useCategories()
   // Lot 35 : story de l'année en décembre et janvier, puis seulement la fiche de chaque année.
   const day = toDay(now)
-  const story = storyYear(day)
+  const story = storyYear(now)
   const cards = cardYears(day)
   return (
     <Screen title={labels.tabs.more}>

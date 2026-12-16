@@ -11,9 +11,10 @@ import { labels } from '../../labels'
  * n'a pas été vue jusqu'à la fiche ; ✕ la ferme pour la journée.
  */
 export function YearRecapBubble() {
-  const day = toDay(useNow(60_000))
+  const now = useNow(60_000)
+  const day = toDay(now)
   const [closed, setClosed] = useState<string | null>(null)
-  const year = bubbleYear(day, readYearRecapState())
+  const year = bubbleYear(now, readYearRecapState())
   if (year === null || closed === day) return null
   return (
     <div className="mb-4 flex items-center gap-2 rounded-2xl bg-felt pl-3.5 text-[15px] font-semibold text-screen">
